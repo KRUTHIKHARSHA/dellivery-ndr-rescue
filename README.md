@@ -1,0 +1,71 @@
+# Dellivery NDR Rescue
+
+A working sandbox pilot for the India AI Open FDE Build round. A FastAPI application serves a mobile delivery chat and an operations console. PostgreSQL stores encrypted conversations through the Supabase Data API. Only the fixed Dellivery sandbox receives shipment actions.
+
+**Status** · Local build. External deployment, production sign-in testing and competition submission are pending. No real WhatsApp, voice calls, payment collection or confirmed physical delivery tracking.
+
+## Run locally
+
+Use Python 3.12. On Windows PowerShell from the repository root:
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+```
+
+Populate the private environment file before continuing. Preserve existing values. For a fresh Supabase project configure SUPABASE_URL, SUPABASE_ANON_KEY (publishable key), SUPABASE_SERVICE_ROLE_KEY (server secret or legacy service role) and DATABASE_URL (PostgreSQL URI with URL-encoded password). Use the Session Pooler if direct IPv6 is unavailable. The migration script requires a Supabase project with its default roles. No tables should be readable by an unauthenticated browser.
+
+```powershell
+$env:CREATE_PILOT_TENANT='1'
+.\.venv\Scripts\python.exe scripts/bootstrap.py
+.\.venv\Scripts\python.exe scripts/migrate.py
+.\.venv\Scripts\python.exe -m uvicorn app.main:create_app --factory --host 127.0.0.1 --port 8000 --no-access-log
+```
+
+Bootstrap fills only empty secret fields. With the explicit tenant flag and no configured pilot key it creates one sandbox tenant. Keep SECRET_KEY and ENCRYPTION_KEY stable across restarts. Losing the encryption key means losing access to existing cases. Never send these values to the browser. The runtime does not need DATABASE_URL.
+
+Open [the local desk](http://127.0.0.1:8000/). Local development permits operator access on loopback without a password. Never expose development mode through a tunnel or public proxy.
+
+1. Select **Open case**, choose a failure and language and create a fresh sandbox report. Alternatively open an existing AWB from the pilot tenant.
+2. Select **Customer view**. The link contains a private capability in its URL fragment. Do not publish it.
+3. Request a valid non-Sunday slot within three days. Correct it before confirming. Check the operations timeline for the verified result.
+4. In another case, use **Take over** before confirmation, send an operator message and check that automation has paused. STOP is permanent for the contact.
+
+## Evaluation contract
+
+Set ENABLE_EVAL_API=true on the backend under test and restart. Production must enable this explicitly. The test suite injects the flag for isolated tests. Use synthetic credentials only.
+
+- `POST /api/eval/conversations` accepts `{"awb":"...","tms_api_key":"..."}`. It fetches the real open NDR and shipment, then returns `{"conversation_id":"...","messages":[{"text":"..."}]}`.
+- `POST /api/eval/conversations/{id}/messages` accepts `{"text":"..."}` and returns `{"messages":[{"text":"..."}]}` after processing and any write or immediate reconciliation. STOP returns an empty messages list.
+
+Both chat surfaces call the same service. Judge case IDs are unguessable capabilities. Judge cases are filtered out of the pilot desk. Do not log bodies, headers or complete request paths. No additional official tool names appeared in the supplied specification.
+
+## Testing
+
+```powershell
+python -m unittest discover -v
+python -m evals.replay
+node --check frontend/desk.js
+```
+
+Offline replay requires the original private pilot archive in the project root. No archive contents belong in Git. For explicit live tests run the following separately. They create synthetic sandbox records and private Supabase cases. Allow the TMS quota window to reset between batches. Browser smoke uses locally installed Microsoft Edge.
+
+```powershell
+python -m tests.live_booking
+python -m tests.live_actions reattempt payment-mode rto
+python -m tests.live_actions address opt-out
+python -m tests.browser_smoke
+```
+
+## Deployment plan
+
+- Railway runs the Procfile command with one web service and APP_ENV=production. Only HTTPS is appropriate externally. Configure the server secrets in Railway. Set FRONTEND_URL to the exact Vercel origin. GET /health is liveness and GET /ready checks database reachability.
+- Vercel serves only the frontend directory. Set the public HTTPS backend origin in frontend/config.js. Only the Supabase URL and publishable key are returned by /api/config. Operator sign-in uses Supabase Auth with a verified email matching ADMIN_EMAIL on the backend. Create a dedicated test operator privately. There are no public passwords. Set ENABLE_SANDBOX_TOOLS=true only if synthetic case creation should be available to the signed-in operator.
+- Schedule authenticated POST /api/jobs about once per minute with Supabase Cron, using a secret stored outside the repository in the Authorization Bearer header. The default idle service does not run a permanent worker. Without this trigger, reminders, background scans and delayed recovery will not advance. This schedule is **not installed**. Measure actual credit use and adjust before release.
+- Optional Gemini classification uses GEMINI_API_KEY and GEMINI_MODEL=gemini-3.1-flash-lite. The blank model setting leaves it disabled. Verify the project's free tier before activation. The model can only suggest the next question from a reduced vocabulary. No model can directly issue an action. No generated text is relayed to a customer.
+- Keep web hosting, database, scheduled requests and model calls inside the approved free allowances. Verify quotas and uptime through 31 January. No availability guarantee has been established.
+
+## Further reading
+
+[Discovery](docs/discovery.md) · [Architecture and walkthrough](ARCHITECTURE.md) · [Verification and known limitations](docs/verification.md) · [AI usage](docs/ai-usage-log.md) · [Initial design review](docs/phase-0-review.md)
