@@ -26,11 +26,11 @@ export function createDemo(){
     return c;
   }
   const missed='CUSTOMER_NOT_REACHABLE',later='FUTURE_DELIVERY_REQUESTED';
-  add('Cedar Studio','en',later,108,'scheduled','Tomorrow morning works.','Your next attempt is scheduled for tomorrow morning.');
-  add('Skyline Home','hi',missed,92);
-  add('Indigo Lane','ta',missed,74,'waiting','ஒருவரிடம் பேச முடியுமா?','எங்கள் குழுவிடம் தெரிவிக்கிறேன்.',true);
-  add('Paper Moon','en','CUSTOMER_REFUSED',55,'returned','Please return it.','Your return has been confirmed.');
-  add('Everyday Edit','hinglish','COD_NOT_READY',43);
+  add('Cedar Studio','en',later,8*1440+108,'scheduled','Tomorrow morning works.','Your next attempt is scheduled for tomorrow morning.');
+  add('Skyline Home','hi',missed,5*1440+92);
+  add('Indigo Lane','ta',missed,3*1440+74,'waiting','ஒருவரிடம் பேச முடியுமா?','எங்கள் குழுவிடம் தெரிவிக்கிறேன்.',true);
+  add('Paper Moon','en','CUSTOMER_REFUSED',2*1440+55,'returned','Please return it.','Your return has been confirmed.');
+  add('Everyday Edit','hinglish','COD_NOT_READY',1440+43);
   add('Cedar Studio','hi',later,29,'scheduled','कल शाम को भेज दीजिए।','कल शाम के लिए डिलीवरी तय हो गई है।');
   add('Skyline Home','en','ADDRESS_ISSUE',17,'waiting','I need help finding the right entrance.','I’ll ask our team to help.',true);
   add('Paper Moon','en',missed,6,'confirm','Yes please. I’ll be home tomorrow morning.','Shall I book another delivery attempt for tomorrow morning?');

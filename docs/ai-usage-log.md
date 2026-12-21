@@ -35,3 +35,9 @@ Codex ran the 21 unit tests, checked the JavaScript syntax and used headless Edg
 Codex used [Carbon button guidance](https://carbondesignsystem.com/components/button/usage/) and [W3C target size guidance](https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html) to refine the action hierarchy and queue controls. The new desk highlights the brand and selected shipment, filters counts by the current search and failure reason, and supports keyboard navigation. Local routes redirect old HTML paths. Vercel uses [clean URLs](https://vercel.com/docs/project-configuration/vercel-json#cleanurls).
 
 Codex ran 21 unit tests, verified local redirects and extended the offline Edge flow to cover filtering, ordering, keyboard selection and disabled sending. Browser screenshots covered seven viewport widths from 320 to 1920 pixels. The Vercel settings were checked locally. No external deployment or live shipment action occurred.
+
+## 21 December 2026 | Failure reasons, calendar and case activity
+
+Codex added reason-specific icons and labels, a filter menu with counts and sorting, a calendar for inclusive failed-attempt dates in IST, and a dated event timeline with message text and reversible order. The eight fictional demo cases now span multiple days so the calendar can be exercised. The connected case records were left unchanged.
+
+Codex ran 21 unit tests, expanded the offline browser checks to cover combined filtering, calendar navigation, search focus and activity order, and inspected Edge layouts from 320 to 1920 pixels with the browser set to a US timezone. The first expanded check typed the search shortcut into an already focused field. The corrected test checks focus and the shortcut separately and passed.

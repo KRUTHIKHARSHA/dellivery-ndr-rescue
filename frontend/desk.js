@@ -6,6 +6,17 @@ const reasons = {
   FUTURE_DELIVERY_REQUESTED:'Later delivery', COD_NOT_READY:'Cash unavailable',
   CUSTOMER_REFUSED:'Delivery refused'
 };
+const reasonIcons={
+  CUSTOMER_NOT_REACHABLE:'unreachable', ADDRESS_ISSUE:'pin',
+  FUTURE_DELIVERY_REQUESTED:'clock', COD_NOT_READY:'cash', CUSTOMER_REFUSED:'refused'
+};
+function reasonMark(reason){
+  const symbol=reason?reasonIcons[reason]||'alert':'stack';
+  return `<span class="reason-mark reason-${symbol}">${icon(symbol)}</span>`;
+}
+function reasonLabel(reason){
+  return `<span class="failure" title="Failure reason">${reasonMark(reason)}${esc(reasons[reason]||reason)}</span>`;
+}
 const languages = {en:'English',hi:'Hindi',ta:'Tamil',hinglish:'Hinglish'};
 const phases = {
   waiting:'Awaiting reply', confirm:'Confirming', collecting:'Collecting details',
@@ -162,12 +173,197 @@ function updateCounts(matches){
 function inFilter(c,which){
   return which==='all'|| (which==='desk'?c.owner==='desk':c.phase===which);
 }
+// Queue ranges are calendar days in India, independent of the operator's timezone.
+const indiaDay=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Kolkata',year:'numeric',month:'2-digit',day:'2-digit'});
+const shortDay=new Intl.DateTimeFormat('en-GB',{timeZone:'UTC',day:'numeric',month:'short'});
+const dayKey=stamp=>indiaDay.format(new Date(stamp));
+const asUTC=key=>new Date(key+'T00:00:00Z');
+const isoDay=d=>d.toISOString().slice(0,10);
+function shiftDate(key,days){
+  const d=asUTC(key);
+  d.setUTCDate(d.getUTCDate()+days);
+  return isoDay(d);
+}
+let chosenReason='', rangeStart='', rangeEnd='', order='new';
+
+function bindPicker(button,panel,prepare){
+  function position(){
+    const anchor=button.getBoundingClientRect();
+    const maxLeft=innerWidth-panel.offsetWidth-10;
+    panel.style.left=Math.max(10,Math.min(maxLeft,anchor.right-panel.offsetWidth))+'px';
+    panel.style.top=Math.max(8,Math.min(innerHeight-panel.offsetHeight-10,anchor.bottom+6))+'px';
+  }
+  const resize=new ResizeObserver(position);
+  button.onclick=()=>{
+    prepare();
+    panel.showModal();
+    panel.scrollTop=0;
+    position();
+    button.setAttribute('aria-expanded','true');
+    resize.observe(panel);
+    window.addEventListener('resize',position);
+  };
+  panel.onclose=()=>{
+    button.setAttribute('aria-expanded','false');
+    resize.disconnect();
+    window.removeEventListener('resize',position);
+  };
+  panel.querySelector('[data-dismiss]').onclick=()=>panel.close();
+  panel.addEventListener('click',event=>{
+    if(event.target!==panel)return;
+    const rect=panel.getBoundingClientRect();
+    if(event.clientX<rect.left||event.clientX>rect.right||event.clientY<rect.top||event.clientY>rect.bottom)panel.close();
+  });
+}
+
+function setupCalendar(){
+  const panel=$('#calendar-panel'), grid=$('#days');
+  const from=$('#from-date'), to=$('#to-date');
+  const monthFormat=new Intl.DateTimeFormat('en-GB',{month:'long',year:'numeric',timeZone:'UTC'});
+  let start,end,today,month,selectEnd;
+  function paint(focusDay){
+    const first=asUTC(month+'-01');
+    const total=new Date(Date.UTC(first.getUTCFullYear(),first.getUTCMonth()+1,0)).getUTCDate();
+    const offset=(first.getUTCDay()+6)%7;
+    $('#month-label').textContent=monthFormat.format(first);
+    $('#next-month').disabled=month>=today.slice(0,7);
+    from.querySelector('span').textContent=start?date(asUTC(start)):'Start date';
+    to.querySelector('span').textContent=end?date(asUTC(end)):'End date';
+    to.disabled=!start;
+    from.setAttribute('aria-pressed',!selectEnd);
+    to.setAttribute('aria-pressed',selectEnd);
+    $('#date-apply').disabled=!start;
+    $('#date-apply').textContent=start&&!end?'Apply day':'Apply dates';
+    for(const preset of panel.querySelectorAll('[data-days]')){
+      preset.setAttribute('aria-pressed',end===today && start===shiftDate(today,1-Number(preset.dataset.days)));
+    }
+    const cursor=[focusDay,selectEnd?end:start,start,today].find(key=>key?.startsWith(month))||month+'-01';
+    const cells=[];
+    for(let i=1;i<=total;i++){
+      const key=month+'-'+String(i).padStart(2,'0');
+      const edge=key===start||key===end;
+      const inside=key>start && key<end;
+      cells.push(`<button data-date="${key}" tabindex="${key===cursor?0:-1}" aria-label="${date(asUTC(key))}"
+        aria-pressed="${inside||edge}" class="${edge?'endpoint':inside?'inside':''}"
+        ${key===today?'aria-current="date"':''} ${key>today?'disabled':''}>${i}</button>`);
+    }
+    grid.innerHTML=cells.join('');
+    grid.firstElementChild.style.gridColumnStart=offset+1;
+    if(focusDay)grid.querySelector('[tabindex="0"]').focus({preventScroll:true});
+  }
+  bindPicker($('#date-trigger'),panel,()=>{
+    today=dayKey(Date.now());
+    start=rangeStart;end=rangeEnd;selectEnd=false;
+    month=(start||today).slice(0,7);
+    paint();
+  });
+  function chooseField(second){
+    selectEnd=second;
+    month=((second?end:start)||start||today).slice(0,7);
+    paint();
+  }
+  from.onclick=()=>chooseField(false);
+  to.onclick=()=>chooseField(true);
+  function moveMonth(delta){
+    const next=asUTC(month+'-01');
+    next.setUTCMonth(next.getUTCMonth()+delta);
+    month=isoDay(next).slice(0,7);
+    paint();
+  }
+  $('#prev-month').onclick=()=>moveMonth(-1);
+  $('#next-month').onclick=()=>moveMonth(1);
+  grid.onkeydown=event=>{
+    const key=event.target.dataset.date;
+    const delta={ArrowLeft:-1,ArrowRight:1,ArrowUp:-7,ArrowDown:7}[event.key];
+    if(!key||!delta)return;
+    event.preventDefault();
+    const target=shiftDate(key,delta);
+    if(target>today)return;
+    month=target.slice(0,7);
+    paint(target);
+  };
+  grid.onclick=event=>{
+    const key=event.target.dataset.date;
+    if(!key||key>today)return;
+    if(selectEnd && start){
+      [start,end]=key<start?[key,start]:[start,key];
+      selectEnd=false;
+    }else{
+      start=key;end='';selectEnd=true;
+    }
+    paint(key);
+  };
+  panel.querySelectorAll('[data-days]').forEach(btn=>btn.onclick=()=>{
+    start=shiftDate(today,1-Number(btn.dataset.days));
+    end=today;selectEnd=false;month=today.slice(0,7);
+    paint();
+  });
+  function commit(first,last){
+    rangeStart=first;rangeEnd=last;
+    panel.close();applyFilters();
+  }
+  $('#date-apply').onclick=()=>commit(start,end||start);
+  $('#date-reset').onclick=()=>commit('','');
+  $('#date-chip').onclick=()=>{commit('','');$('#date-trigger').focus();};
+}
+
+function setupReasons(){
+  const panel=$('#reason-panel');
+  bindPicker($('#reason'),panel,()=>{
+    const scope=baseMatches().filter(c=>inFilter(c,filter));
+    const options=[['','All reasons'],...Object.entries(reasons)];
+    $('#reason-options').innerHTML=options.map(([key,label])=>{
+      const count=key?scope.filter(c=>c.reason===key).length:scope.length;
+      return `<button data-reason="${key}" aria-pressed="${key===chosenReason}">
+        ${reasonMark(key)}${label}<span class="count">${count}</span>${icon('tick')}</button>`;
+    }).join('');
+    panel.querySelectorAll('[data-order]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.order===order));
+  });
+  panel.addEventListener('click',e=>{
+    const option=e.target.closest('[data-reason],[data-order]');
+    if(!option)return;
+    if(option.hasAttribute('data-reason'))chosenReason=option.dataset.reason;
+    else order=option.dataset.order;
+    panel.close();applyFilters();
+  });
+  $('#applied').onclick=()=>{chosenReason='';applyFilters();$('#reason').focus();};
+}
+
+function updateSelection(){
+  $('#selections').hidden=!chosenReason&&!rangeStart;
+  $('#applied').hidden=!chosenReason;
+  $('#reason').classList.toggle('selected',!!chosenReason||order==='old');
+  if(chosenReason){
+    $('#applied').innerHTML=reasonMark(chosenReason)+esc(reasons[chosenReason])+icon('close');
+    $('#applied').setAttribute('aria-label','Clear '+reasons[chosenReason]+' filter');
+  }
+  $('#date-chip').hidden=!rangeStart;
+  $('#date-trigger').classList.toggle('selected',!!rangeStart);
+  if(rangeStart){
+    const start=asUTC(rangeStart),end=asUTC(rangeEnd);
+    const left=rangeStart.slice(0,4)===rangeEnd.slice(0,4)?shortDay.format(start):date(start);
+    const label=rangeStart===rangeEnd?date(start):left+' – '+date(end);
+    $('#date-chip').innerHTML=icon('dates')+label+icon('close');
+    $('#date-chip').setAttribute('aria-label','Clear failed attempt dates '+label);
+  }
+}
+function resetFilters(){
+  $('#query').value='';filter='all';chosenReason='';order='new';rangeStart='';rangeEnd='';
+}
+function baseMatches(){
+  const q=$('#query').value.toLowerCase().trim();
+  return rows.filter(c=>{
+    if(!(c.awb+' '+c.brand).toLowerCase().includes(q))return false;
+    if(!rangeStart)return true;
+    const attempted=dayKey(c.attempted);
+    return attempted>=rangeStart&&attempted<=rangeEnd;
+  });
+}
 function visibleRows(renderCounts=false){
-  const q=$('#query').value.toLowerCase().trim(), reason=$('#reason').value;
-  const matches=rows.filter(c=>(!reason||c.reason===reason) && (c.awb+' '+c.brand).toLowerCase().includes(q));
+  const matches=baseMatches().filter(c=>!chosenReason||c.reason===chosenReason);
   if(renderCounts)updateCounts(matches);
   const visible=matches.filter(c=>inFilter(c,filter));
-  return $('#sorter').value==='old'?visible.reverse():visible;
+  return order==='old'?visible.reverse():visible;
 }
 function monogram(brand){
   const words=brand.trim().split(/\s+/);
@@ -176,19 +372,18 @@ function monogram(brand){
   return `<span class="monogram tone-${color}" aria-hidden="true">${esc(letters)}</span>`;
 }
 function renderList(){
-  const visible=visibleRows(true), reason=$('#reason').value, list=$('#rows');
+  const visible=visibleRows(true), list=$('#rows');
   const count=visible.length+' matching shipments';
   if($('#result-count').textContent!==count)$('#result-count').textContent=count;
-  $('#applied').hidden=!reason;
-  if(reason)$('#applied').innerHTML=esc(reasons[reason])+icon('close');
-  $('#applied').setAttribute('aria-label','Remove filter '+(reasons[reason]||''));
+  updateSelection();
+  const today=dayKey(Date.now());
   const markup=visible.map(c=>`
     <button class="row ${c.id===active?'active':''}" data-id="${esc(c.id)}" aria-current="${c.id===active}">
       ${monogram(c.brand)}
       <span class="rowbody">
-        <span class="rowhead"><span class="merchant">${esc(c.brand)}</span><time title="${date(c.latest)} · IST">${time(c.latest)}</time></span>
+        <span class="rowhead"><span class="merchant">${esc(c.brand)}</span><time title="${date(c.latest)} · ${time(c.latest)} IST">${dayKey(c.latest)===today?time(c.latest):shortDay.format(asUTC(dayKey(c.latest)))}</time></span>
         <span class="rowmeta"><span class="awb">${esc(c.awb)}</span><span>·</span>${esc(languages[c.lang]||c.lang)}</span>
-        <span class="rowfoot">${badge(c)}<span class="failure">${esc(reasons[c.reason]||c.reason)}</span></span>
+        <span class="rowfoot">${badge(c)}${reasonLabel(c.reason)}</span>
       </span>
     </button>`).join('') || (rows.length?
       empty('No matching shipments','Try another search or filter.')+'<button class="secondary" id="clearFilters">Clear filters</button>':
@@ -216,10 +411,51 @@ function titleFor(type){
   const phrase=type.replaceAll('_',' ').replace('payment-mode','payment link').replace('reattempt','re-attempt');
   return eventNames[type] || phrase[0].toUpperCase()+phrase.slice(1);
 }
+let newestEvent=false;
+function eventStyle(type){
+  if(type==='ndr_received')return ['alert','warning'];
+  if(type==='agent'||type==='bot_resumed')return ['spark','assistant'];
+  if(type==='customer')return ['person','person'];
+  if(['human_takeover','handoff','operator','review_requested','language_handoff'].includes(type))return ['headset','operator'];
+  if(type==='resolution_recorded'||type==='confirmed'||type.endsWith('_verified'))return ['check','success'];
+  if(type==='opt_out'||type==='contact_suppressed')return ['refused','warning'];
+  return ['history','system'];
+}
 function history(c){
-  return '<div class="history"><h3>Case activity</h3>'+c.events.map(e=>`
-    <div class="step"><span class="step-icon">${icon(e.type==='agent'?'spark':e.type==='customer'?'person':e.type.includes('verified')?'check':'history')}</span>
-      <div>${esc(titleFor(e.type))}<time>${date(e.at)} · ${time(e.at)} IST</time></div></div>`).join('')+'</div>';
+  const events=newestEvent?[...c.events].reverse():c.events;
+  let previous='';
+  const steps=events.map((e,i)=>{
+    const stamp=date(e.at);
+    const group=stamp===previous?'':`<div class="day-group">${stamp}</div>`;
+    previous=stamp;
+    const [symbol,tone]=eventStyle(e.type);
+    const latest=e===c.events.at(-1);
+    const next=events[i+1];
+    const connector=next&&date(next.at)===stamp;
+    let detail='';
+    if(e.type==='ndr_received')detail=reasonLabel(c.reason);
+    else if(e.text)detail=`<div class="event-text" dir="auto">${esc(e.text)}</div>`;
+    else if(e.type==='resolution_recorded')detail=esc(phases[c.phase]||c.phase);
+    return group+`<article class="step ${connector?'connected':''}" ${latest?'aria-current="step"':''}>
+      <span class="step-icon event-${tone}">${icon(symbol)}</span>
+      <div class="event-body">
+        <div class="event-line"><span>${esc(titleFor(e.type))}</span>
+          ${latest?'<span class="latest">Latest</span>':''}
+          <time datetime="${esc(e.at)}" title="${stamp} · IST">${time(e.at)}</time>
+        </div>
+        ${detail}
+      </div>
+    </article>`;
+  }).join('');
+  return `<div class="history">
+    <div class="activity-head">
+      <h3>Case activity <span>${events.length}</span></h3>
+      <button id="event-order" aria-label="Sort activity ${newestEvent?'oldest':'newest'} first">
+        ${icon('sequence')}${newestEvent?'Newest':'Oldest'} first</button>
+    </div>
+    <div class="events">${steps}</div>
+    <p class="time-note">All times in IST</p>
+  </div>`;
 }
 function composer(){
   return `<form class="send"><input required maxlength="1200" aria-label="Message" placeholder="${customer?'Type a message…':'Reply to customer…'}" autocomplete="off"><button aria-label="Send" class="primary">${icon('send')}</button></form>`;
@@ -233,7 +469,7 @@ function handler(c){
 }
 function shipment(c){
   const facts=[
-    ['store','Brand',c.brand],['alert','Failure reason',reasons[c.reason]||c.reason],
+    ['store','Brand',c.brand],[reasonIcons[c.reason]||'alert','Failure reason',reasons[c.reason]||c.reason],
     ['globe','Language',languages[c.lang]||c.lang],['calendar','Failed attempt',date(c.attempted)],
     ['clock','Attempt time',time(c.attempted)+' IST']
   ];
@@ -259,11 +495,12 @@ function bottom(){
 }
 function renderCase(c){
   const root=customer?$('#customer'):$('#thread');
-  const signature=JSON.stringify([tab,c]);
+  const signature=JSON.stringify([tab,newestEvent,c]);
   if(signature===lastView)return;
   logResize.disconnect();
   const input=root.querySelector('.send input');
   const focused=input && input===document.activeElement && root.dataset.id===c.id;
+  const historyTop=root.dataset.id===c.id?root.querySelector('.history')?.scrollTop:0;
   const oldLog=root.querySelector('.messages');
   const top=oldLog && root.dataset.id===c.id && !pinned ? oldLog.scrollTop:null;
   root.dataset.id=c.id;
@@ -284,7 +521,7 @@ function renderCase(c){
         <button id="showDetails" class="quiet" aria-label="Show shipment details">${icon('panel')}</button>
       </div>
       <div class="tabs">${[['messages','msg','Conversation'],['history','history','Timeline']].map(([name,symbol,title])=>
-        `<button data-tab="${name}" aria-pressed="${tab===name}">${icon(symbol)}${title}</button>`).join('')}</div>
+        `<button data-tab="${name}" aria-pressed="${tab===name}">${icon(symbol)}${title}</button>`).join('')}${reasonLabel(c.reason)}</div>
       ${tab==='history'?history(c):messages(c)+handler(c)}
     </section>`+shipment(c);
     if(demo){
@@ -296,6 +533,15 @@ function renderCase(c){
         $('#preview').showModal();
         const log=$('#preview .messages');
         log.scrollTop=log.scrollHeight;
+      };
+    }
+    if(tab==='history'){
+      $('.history').scrollTop=historyTop||0;
+      $('#event-order').onclick=()=>{
+        newestEvent=!newestEvent;
+        renderCase(c);
+        $('.history').scrollTop=0;
+        $('#event-order').focus({preventScroll:true});
       };
     }
     $('#back').onclick=backToQueue;
@@ -463,13 +709,12 @@ async function init(){
   }
   document.querySelectorAll('.brand').forEach(el=>el.innerHTML=mark+'Rescue');
   for(const [key,value] of Object.entries(reasons)){
-    $('#reason').add(new Option(value,key));$('#newreason').add(new Option(value,key));
+    $('#newreason').add(new Option(value,key));
   }
 
   $('#query').oninput=applyFilters;
-  $('#reason').onchange=applyFilters;
-  $('#applied').onclick=()=>{$('#reason').value='';applyFilters();$('#reason').focus();};
-  $('#sorter').onchange=applyFilters;
+  setupCalendar();
+  setupReasons();
   $('#rows').onkeydown=e=>{
     if(!['ArrowDown','ArrowUp','Home','End'].includes(e.key))return;
     const current=e.target.closest('.row');
@@ -481,7 +726,7 @@ async function init(){
   };
   $('#rows').onclick=e=>{
     if(e.target.closest('#clearFilters')){
-      $('#query').value='';$('#reason').value='';filter='all';applyFilters();$('#query').focus();
+      resetFilters();applyFilters();$('#query').focus();
       return;
     }
     const row=e.target.closest('[data-id]');if(!row)return;
@@ -516,8 +761,7 @@ async function init(){
       const sample=$('#source').value==='sample';
       const result=await api('desk/'+(sample?'sample':'open'),sample?
         {language:$('#language').value,reason:$('#newreason').value}:{awb:$('#awb').value});
-      tab='messages';filter='all';$('#query').value='';$('#reason').value='';
-      $('#sorter').value='new';
+      tab='messages';resetFilters();
       $('#thread').classList.remove('show-details');
       $('#shell').classList.add('in-case');
       $('#rows').scrollTop=0;

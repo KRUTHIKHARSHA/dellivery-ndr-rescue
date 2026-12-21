@@ -83,16 +83,58 @@ def check(offline=False):
             assert desk.locator(".row").count() == 8
             assert desk.url == base + "desk?demo"
             desk.screenshot(path="test-results/demo.png")
-            desk.select_option("#sorter", "old")
+            desk.click("#reason")
+            desk.click('[data-order="old"]')
             assert desk.locator(".row .awb").first.inner_text() == "DEMO820101"
-            desk.select_option("#sorter", "new")
+            desk.click("#reason")
+            desk.click('[data-order="new"]')
+            desk.click("#date-trigger")
+            desk.click('[data-days="7"]')
+            desk.click("#date-apply")
+            # Only one demo failure is older than seven days.
+            assert desk.locator(".row").count() == 7
+            desk.click("#date-trigger")
+            desk.click('[data-days="30"]')
+            desk.keyboard.press("Escape")
+            assert desk.locator(".row").count() == 7
+            desk.click("#date-chip")
+            assert desk.locator(".row").count() == 8
+            desk.click("#date-trigger")
+            desk.click('#days [aria-current="date"]')
+            desk.click("#date-apply")
+            assert desk.locator(".row").count() < 8
+            desk.click("#date-trigger")
+            desk.click("#date-reset")
+            assert desk.locator(".row").count() == 8
+            desk.click("#date-trigger")
+            desk.click("#prev-month")
+            desk.locator("#days button").last.click()
+            desk.click("#next-month")
+            desk.locator("#days button").first.click()
+            assert "date" not in desk.inner_text("#to-date")
+            desk.click("#prev-month")
+            desk.locator("#days button").first.click()
+            desk.locator("#days button").nth(2).click()
+            desk.click("#date-apply")
+            desk.click("#clearFilters")
+            assert desk.locator("#query").evaluate("el => el===document.activeElement")
+            desk.locator("#reason").focus()
             desk.keyboard.press("/")
             desk.keyboard.type("paper moon")
             assert desk.locator(".row").count() == 2
             assert desk.locator("nav .active span").inner_text() == "2"
             desk.click("[data-filter=desk]")
             desk.click("#clearFilters")
-            desk.select_option("#reason", "ADDRESS_ISSUE")
+            desk.click("#reason")
+            assert desk.locator("#reason-options button").count() == 6
+            desk.click('[data-reason="ADDRESS_ISSUE"]')
+            desk.locator(".tabs .reason-pin").wait_for()
+            desk.click("#date-trigger")
+            desk.click('[data-days="7"]')
+            desk.click("#date-apply")
+            assert desk.locator(".row").count() == 1
+            desk.click("#date-chip")
+            assert desk.locator(".tabs .failure").inner_text() == "Address issue"
             assert desk.locator(".row").count() == 1
             desk.click("#applied")
             desk.locator(".row").first.focus()
@@ -105,6 +147,13 @@ def check(offline=False):
             desk.keyboard.press("Home")
             desk.keyboard.press("Enter")
             desk.locator("#thread .confirm").wait_for()
+            desk.click("[data-tab=history]")
+            assert desk.locator(".history .step").count() == 4
+            assert desk.locator(".event-text").count() == 3
+            assert desk.locator(".step").last.locator(".latest").is_visible()
+            desk.click("#event-order")
+            assert desk.locator(".step").first.locator(".latest").is_visible()
+            desk.click("[data-tab=messages]")
             desk.locator(".caseheader a").click()
             desk.locator("#preview button").click()
             desk.locator("#take").click()
