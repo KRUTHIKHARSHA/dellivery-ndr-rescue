@@ -1,0 +1,9 @@
+# AI usage log
+
+## 21 December 2026 | Phase 0 discovery
+
+Kruthik Harsha B requested independent discovery and architecture review before implementation. OpenAI Codex read the provided instructions, pilot pack and TMS documentation, ran temporary Python and PowerShell analyses over all NDRs and sample conversations, and compared public infrastructure and model documentation.
+
+Codex used three disposable sandbox tenants and six synthetic NDRs to inspect documented response shapes, same-key booking replay, address validation, prepaid mode, RTO and opt-out. It checked serviceability for distinct sample postal codes. No production shipment was used. Keys were kept in memory. A serviceability lookup returned HTTP 500 and the affected set was checked again. These were contract probes, not application tests.
+
+Codex drafted [discovery](discovery.md) and the [Phase 0 review](phase-0-review.md), including engineering estimates, trade-offs, proposed tests and a walkthrough outline. Human approval and independent explanation are pending. No application code, model evaluation, Git publication, deployment or submission occurred. Future entries should record actual assistance, changes, verification and remaining limitations as work happens.

@@ -1,0 +1,65 @@
+# Local configuration and credentials
+.env
+.env.*
+*.env
+*.env.*
+!.env.example
+!.env.template
+.secrets/
+secrets/
+*.pem
+*.key
+*.p12
+*.pfx
+service-account*.json
+credentials*.json
+
+# Private pilot inputs, including extracted data
+*dellivery_pack*.zip
+*dellivery_pack*/
+ndr_events.jsonl
+sample_conversations.jsonl
+client_brief.md
+kickoff_transcript.md
+private/
+data/raw/
+evals/results/
+
+# Local state, logs and test output
+*.log
+logs/
+*.db
+*.sqlite*
+*.dump
+*.sql.gz
+*.har
+playwright-report/
+test-results/
+
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+*.egg-info/
+
+# Frontend builds and deployment metadata
+node_modules/
+dist/
+build/
+.next/
+.vercel/
+.railway/
+supabase/.temp/
+supabase/.branches/
+
+# Local editor and OS files
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
