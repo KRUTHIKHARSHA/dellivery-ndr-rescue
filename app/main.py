@@ -1,0 +1,285 @@
+import hmac
+import logging
+import os
+from pathlib import Path
+from typing import Literal
+from uuid import UUID, uuid4
+
+import httpx
+from dotenv import dotenv_values
+from fastapi import Depends, FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse, JSONResponse
+from pydantic import BaseModel, ConfigDict, Field
+
+from .feed import scan
+from .interpret import Interpreter
+from .service import Rescue, replies
+from .store import Problem, Store
+
+ROOT = Path(__file__).resolve().parents[1]
+for name in ("httpx", "httpcore", "uvicorn.access"):
+    logging.getLogger(name).disabled = True
+
+
+class Input(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+
+class Lookup(Input):
+    awb: str = Field(pattern=r"^[A-Za-z0-9_-]{1,80}$")
+
+
+class Start(Lookup):
+    tms_api_key: str = Field(min_length=1, max_length=512, pattern=r"^[!-~]+$")
+
+
+class Message(Input):
+    text: str = Field(min_length=1, max_length=1200)
+
+
+class Control(Input):
+    command: Literal["take", "resume", "send"]
+    text: str = Field(default="", max_length=1200)
+
+
+class Example(Input):
+    reason: Literal[
+        "CUSTOMER_NOT_REACHABLE",
+        "FUTURE_DELIVERY_REQUESTED",
+        "ADDRESS_ISSUE",
+        "COD_NOT_READY",
+        "CUSTOMER_REFUSED",
+    ]
+    language: Literal["en", "hi", "ta", "hinglish"]
+
+
+def public(c, desk=False):
+    data = {
+        k: c[k]
+        for k in (
+            "id",
+            "awb",
+            "phase",
+            "owner",
+            "brand",
+            "lang",
+            "reason",
+            "created",
+            "attempted",
+        )
+    }
+    data["synthetic"] = c.get("synthetic", False)
+    data["events"] = [e for e in c["events"] if desk or "text" in e]
+    return data
+
+
+def create_app(config=None, rescue=None):
+    cfg = (
+        config
+        if config is not None
+        else {**dotenv_values(ROOT / ".env", interpolate=False), **os.environ}
+    )
+    web = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+    client = httpx.Client(timeout=httpx.Timeout(7, connect=4))
+    service = rescue or Rescue(Store(cfg), client, cfg, Interpreter(cfg, client))
+    web.state.rescue = service
+    store = service.store
+    local = cfg.get("APP_ENV") == "development" and not os.getenv("RAILWAY_ENVIRONMENT")
+    frontend = cfg.get("FRONTEND_URL", "").rstrip("/")
+    web.add_middleware(
+        CORSMiddleware,
+        allow_origins=[frontend],
+        allow_methods=["GET", "POST"],
+        allow_headers=["Content-Type", "Authorization", "X-Message-ID"],
+    )
+
+    @web.exception_handler(Problem)
+    async def problem(request, exc):
+        return JSONResponse({"error": exc.code}, status_code=exc.status)
+
+    @web.exception_handler(RequestValidationError)
+    async def invalid(request, exc):
+        return JSONResponse({"error": "invalid_request"}, status_code=422)
+
+    @web.middleware("http")
+    async def protect(request, call_next):
+        try:
+            response = await call_next(request)
+        except Exception as exc:
+            logging.getLogger("rescue").error("request failed (%s)", type(exc).__name__)
+            return JSONResponse({"error": "temporarily_unavailable"}, status_code=503)
+        response.headers.update(
+            {
+                "Cache-Control": "no-store",
+                "Referrer-Policy": "no-referrer",
+                "X-Content-Type-Options": "nosniff",
+                "X-Frame-Options": "DENY",
+            }
+        )
+        return response
+
+    def dev_access(r):
+        return (
+            local
+            and r.client
+            and r.client.host in ("127.0.0.1", "::1")
+            and r.url.hostname in ("localhost", "127.0.0.1")
+            and "x-forwarded-for" not in r.headers
+            and r.headers.get("origin", str(r.base_url).rstrip("/"))
+            in (frontend, str(r.base_url).rstrip("/"))
+        )
+
+    def operator(r: Request):
+        if dev_access(r):
+            return
+        auth = r.headers.get("authorization", "")
+        if not auth.startswith("Bearer ") or not cfg.get("ADMIN_EMAIL"):
+            raise Problem(401, "sign_in_required")
+        result = client.get(
+            cfg["SUPABASE_URL"].rstrip("/") + "/auth/v1/user",
+            headers={"apikey": cfg["SUPABASE_ANON_KEY"], "Authorization": auth},
+        )
+        if (
+            not result.is_success
+            or result.json().get("email") != cfg["ADMIN_EMAIL"]
+            or not result.json().get("email_confirmed_at")
+        ):
+            raise Problem(403, "access_denied")
+
+    @web.get("/health")
+    def health():
+        return {"status": "ok"}
+
+    @web.get("/ready")
+    def ready():
+        store.request("GET", "ndr_cases", {"select": "id", "limit": 0})
+        return {"status": "ready"}
+
+    @web.get("/api/config")
+    def settings(r: Request):
+        return {
+            "local": bool(dev_access(r)),
+            "url": cfg["SUPABASE_URL"],
+            "anon": cfg["SUPABASE_ANON_KEY"],
+        }
+
+    if cfg.get("ENABLE_EVAL_API", "").lower() == "true":
+
+        @web.post("/api/eval/conversations")
+        def begin(body: Start):
+            c = service.start(body.awb, body.tms_api_key, "eval")
+            return {"conversation_id": c["id"], "messages": replies(c, 0)[:1]}
+
+        @web.post("/api/eval/conversations/{id}/messages")
+        def advance(id: UUID, body: Message):
+            return {"messages": service.message(id, body.text, "eval")}
+
+    @web.post("/api/jobs")
+    def jobs(r: Request):
+        secret = cfg.get("CRON_SECRET")
+        if not secret or not hmac.compare_digest(
+            r.headers.get("authorization", ""), "Bearer " + secret
+        ):
+            raise Problem(403, "access_denied")
+        service.tick()
+        return {"started": scan(service)}
+
+    @web.get("/api/desk", dependencies=[Depends(operator)])
+    def queue(offset: int = 0):
+        rows = store.queue(service.api(service.pilot).tenant, max(0, offset), 100)
+        return [
+            {
+                k: c[k]
+                for k in (
+                    "id",
+                    "awb",
+                    "brand",
+                    "reason",
+                    "phase",
+                    "owner",
+                    "created",
+                    "attempted",
+                    "lang",
+                )
+            }
+            | {
+                "latest": c["events"][-1]["at"],
+                "resolved": next(
+                    (
+                        e["at"]
+                        for e in c["events"]
+                        if e["type"] == "resolution_recorded"
+                        and c["phase"] in ("scheduled", "returned")
+                    ),
+                    None,
+                ),
+            }
+            for c in rows
+            if c["scope"] == "pilot"
+        ]
+
+    @web.post("/api/desk/open", dependencies=[Depends(operator)])
+    def lookup(body: Lookup):
+        return {"id": service.start(body.awb, service.pilot, "pilot")["id"]}
+
+    @web.post("/api/desk/sample", dependencies=[Depends(operator)])
+    def sample(body: Example):
+        if not local and cfg.get("ENABLE_SANDBOX_TOOLS") != "true":
+            raise Problem(403, "sandbox_tools_off")
+        row = service.api(service.pilot).call(
+            "sandbox/ndr",
+            body={
+                "reason_code": body.reason,
+                "language": body.language,
+                "customer_name": "Test Customer",
+            },
+            operation=str(uuid4()),
+        )
+        return {
+            "id": service.start(
+                row["awb"], service.pilot, "pilot", generated_ndr=row["ndr_id"]
+            )["id"]
+        }
+
+    @web.get("/api/desk/{id}", dependencies=[Depends(operator)])
+    def detail(id: UUID):
+        c = service.get(id, "pilot")
+        return (
+            public(c, True)
+            | {"blocked": store.blocked(c)}
+            | {"invite": store.digest("chat", str(id))}
+        )
+
+    @web.post("/api/desk/{id}", dependencies=[Depends(operator)])
+    def takeover(id: UUID, body: Control):
+        service.desk(id, body.command, body.text)
+        return {"ok": True}
+
+    def chat(id: UUID, r: Request):
+        if not hmac.compare_digest(
+            "Bearer " + store.digest("chat", str(id)),
+            r.headers.get("authorization", ""),
+        ):
+            raise Problem(403, "invalid_invite")
+
+    @web.get("/api/chat/{id}", dependencies=[Depends(chat)])
+    def transcript(id: UUID):
+        c = service.get(id, "pilot")
+        return public(c) | {"blocked": store.blocked(c)}
+
+    @web.post("/api/chat/{id}", dependencies=[Depends(chat)])
+    def respond(id: UUID, body: Message, r: Request):
+        token = r.headers.get("x-message-id", "")[:64]
+        return {"messages": service.message(id, body.text, "pilot", token)}
+
+    @web.get("/")
+    def index():
+        return FileResponse(ROOT / "frontend" / "index.html")
+
+    @web.get("/{asset}")
+    def assets(asset: Literal["style.css", "config.js", "desk.js"]):
+        return FileResponse(ROOT / "frontend" / asset)
+
+    return web

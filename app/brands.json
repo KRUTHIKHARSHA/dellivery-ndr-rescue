@@ -1,0 +1,7 @@
+{
+  "*": {
+    "actions": ["reattempt", "address", "payment-mode", "rto"],
+    "languages": ["en", "hi", "hinglish", "ta"],
+    "tone": "neutral"
+  }
+}

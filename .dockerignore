@@ -1,0 +1,11 @@
+.git
+.env*
+.venv
+*.zip
+*.jsonl
+docs
+tests
+test-results
+private
+__pycache__
+*.log

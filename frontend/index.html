@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Rescue · Delivery operations</title>
+<link rel="stylesheet" href="./style.css">
+<script defer src="./config.js"></script>
+<script defer src="./desk.js"></script>
+</head>
+<body>
+<svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+<symbol id="box" viewBox="0 0 24 24"><path d="M3 7l9-5 9 5v10l-9 5-9-5zM3 7l9 5 9-5M12 12v10M7.5 4.5l9 5v4"/></symbol>
+<symbol id="stack" viewBox="0 0 24 24"><path d="M2 8l10-5 10 5-10 5zM2 12l10 5 10-5M2 16l10 5 10-5"/></symbol>
+<symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></symbol>
+<symbol id="person" viewBox="0 0 24 24"><circle cx="12" cy="7" r="4"/><path d="M4 21v-2q0-5 8-5t8 5v2"/></symbol>
+<symbol id="check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></symbol>
+<symbol id="msg" viewBox="0 0 24 24"><path d="M4 17q-2-2-2-6a10 9 0 1 1 9 9q-2 0-4-1l-5 2zM8 9h8M8 13h5"/></symbol>
+<symbol id="trend" viewBox="0 0 24 24"><path d="m3 17 6-6 4 4 8-9m-7 0h7v7"/></symbol>
+<symbol id="search" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></symbol>
+<symbol id="new" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+<symbol id="out" viewBox="0 0 24 24"><path d="M13 4h7v7M20 4 9 15m0-10H5v14h14v-4"/></symbol>
+<symbol id="send" viewBox="0 0 24 24"><path d="m3 3 19 9-19 9 3-9zM6 12h15"/></symbol>
+</svg>
+<section id="login" hidden><form class="modal"><div class="brand"></div><h1>Operator sign in</h1>
+<label>Email<input type="email" required autocomplete="username"></label>
+<label>Password<input type="password" required autocomplete="current-password"></label>
+<button class="primary">Sign in</button></form></section>
+<section id="shell" hidden>
+<aside><div class="brand"></div>
+<small>WORKSPACE</small>
+<nav><button class="active" data-filter="all"><svg><use href="#stack"/></svg>All cases <b></b></button>
+<button data-filter="desk"><svg><use href="#person"/></svg>Desk review <b></b></button>
+<button data-filter="scheduled"><svg><use href="#check"/></svg>Scheduled <b></b></button></nav>
+<div class="foot"><span class="avatar">OP</span><div><strong>Operations</strong><div>Sandbox pilot</div></div></div>
+</aside>
+<main>
+<header><div><h1>Delivery rescue</h1><p>Failed deliveries · WhatsApp-style web chat</p></div>
+<div class="actions"><span id="live">Connecting</span><button class="primary" id="add"><svg><use href="#new"/></svg>Open case</button></div></header>
+<div id="metrics"></div>
+<details><summary>How these metrics work · All pilot cases</summary>
+<p>Contacted counts chats opened. Resolved counts verified bookings and returns. Rescue rate is scheduled re-attempts divided by contacted cases. Actual delivery is unknown. Median resolution measures time from failed attempt to verified booking or return. These are all-time case counts and include sandbox tests.</p></details>
+<div class="workspace">
+<section class="panel queue"><div class="panelhead"><h2>Shipment queue</h2><span id="count"></span></div>
+<div class="filters"><label class="search"><svg><use href="#search"/></svg><input id="query" aria-label="Search cases" placeholder="Search AWB or brand"></label>
+<select id="reason" aria-label="Filter by reason"><option value="">All reasons</option></select></div>
+<div id="rows"></div></section>
+<section class="panel focus" id="thread"></section>
+</div></main></section>
+<section id="customer" hidden></section>
+<dialog id="open"><form class="modal" id="newcase"><div class="panelhead"><h2>Open a delivery case</h2><button class="plain" type="button" id="cancel" aria-label="Close">×</button></div>
+<label>Source<select id="source"><option value="sample">New sandbox shipment</option><option value="lookup">Existing sandbox AWB</option></select></label>
+<div id="newfields"><label>Failure reason<select id="newreason"></select></label>
+<label>Customer language<select id="language"><option value="en">English</option><option value="hi">हिंदी</option><option value="hinglish">Hinglish</option><option value="ta">தமிழ்</option></select></label>
+<p>Creates a synthetic NDR in the TMS sandbox. No real customer will be contacted.</p></div>
+<label id="awbfield" hidden>AWB<input id="awb" maxlength="80" placeholder="Shipment identifier"></label>
+<div id="formerror" role="alert"></div><button class="primary">Start conversation</button></form></dialog>
+<div id="toast" role="status" hidden></div>
+</body></html>
