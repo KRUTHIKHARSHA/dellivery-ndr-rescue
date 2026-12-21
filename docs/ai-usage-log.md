@@ -17,3 +17,9 @@ Codex ran the offline suite and replay, live synthetic action checks, lost-respo
 ## 21 December 2026 | Live multilingual Gemini check
 
 After the owner confirmed an unbilled free-tier project, Codex enabled Gemini 3.1 Flash-Lite locally, added request caps and cooldowns, extended the keyword vocabulary, wrote a four-language integration test, and verified the saved cases and sandbox effects. Gemini classified ambiguous delivery keywords. Application rules controlled the wording, confirmations and TMS updates. See [verification](verification.md) for scope and missing telemetry. No billing setup, external deployment or customer outreach was performed.
+
+## 21 December 2026 | Operations and customer interface redesign
+
+At the owner's request, Codex redesigned the dashboard and mobile customer chat, drew the SVG parcel mark and illustration, bundled Inter with its OFL license, and added an offline browser test. The layout draws on [Apple split views](https://developer.apple.com/design/human-interface-guidelines/split-views) and [Android list-detail layouts](https://developer.android.com/develop/ui/compose/layouts/adaptive/list-detail). Metric charts use the pilot case opening and resolution events. Scheduled re-attempts remain a proxy for rescue.
+
+Codex ran 21 unit tests, checked the existing pilot queue read-only in headless Edge at widths from 350 through 1920 pixels and tested customer replies and human takeover using an in-memory shipment. Browser checks caught a hidden panel layout error and a duplicate back-button ID. The offline test also needed blank public config fields. All three were fixed and the checks rerun. The browser widths simulate devices. Production sign-in and physical phones were outside this check. No external deployment or live shipment action occurred.

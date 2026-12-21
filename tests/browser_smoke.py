@@ -1,4 +1,4 @@
-"""Explicit local browser smoke. Opens one fresh synthetic pilot case."""
+"""Local browser smoke. Use --offline to keep the synthetic case in memory."""
 
 from pathlib import Path
 from threading import Thread
@@ -10,8 +10,30 @@ from playwright.sync_api import sync_playwright
 from app.main import create_app
 
 
-def check():
-    app = create_app()
+def offline_app():
+    from app.service import Rescue
+    from tests.support import Memory, Sandbox
+
+    class Cases(Memory):
+        def queue(self, tenant, offset, limit):
+            with self.lock:
+                return list(self.cases.values())[offset : offset + limit]
+
+    class Shipments(Sandbox):
+        def call(self, path, *, body, operation):
+            assert path == "sandbox/ndr"
+            self.row = body
+            return {"awb": "TEST", "ndr_id": "one"}
+
+    shipments = Shipments({})
+    service = Rescue(Cases(), None, {"TMS_API_KEY": "offline"})
+    service.api = lambda key: shipments
+    config = {"APP_ENV": "development", "SUPABASE_URL": "", "SUPABASE_ANON_KEY": ""}
+    return create_app(config=config, rescue=service)
+
+
+def check(offline=False):
+    app = offline_app() if offline else create_app()
     runner = uvicorn.Server(
         uvicorn.Config(
             app, host="127.0.0.1", port=8178, access_log=False, log_level="error"
@@ -32,6 +54,10 @@ def check():
             desk.on("pageerror", lambda _: errors.append("desk"))
             desk.goto("http://127.0.0.1:8178/")
             desk.locator("#live.good").wait_for()
+            assert desk.locator("#login").is_hidden()
+            assert desk.evaluate("document.documentElement.scrollHeight <= innerHeight")
+            desk.locator(".metric").first.click()
+            desk.locator("#guide button").click()
             print("Local dashboard ready", flush=True)
             desk.locator("#add").click()
             desk.locator("#newcase .primary").click()
@@ -41,6 +67,13 @@ def check():
             desk.locator("#thread .bubble").first.wait_for()
             Path("test-results").mkdir(exist_ok=True)
             desk.screenshot(path="test-results/desk.png")
+            desk.set_viewport_size({"width": 360, "height": 760})
+            desk.locator("#back").click()
+            desk.locator(".row.active").click()
+            desk.locator("#showDetails").click()
+            desk.locator("#closeDetails").click()
+            assert desk.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            desk.set_viewport_size({"width": 1410, "height": 870})
             chat = browser.new_page(viewport={"width": 390, "height": 844})
             chat.on("pageerror", lambda _: errors.append("chat"))
             chat.goto(
@@ -65,11 +98,16 @@ def check():
             desk.bring_to_front()
             desk.locator("#thread .confirm").wait_for()
             desk.locator("#take").click()
-            desk.locator("#thread .send input").wait_for()
+            reply = desk.locator("#thread .send input")
+            reply.wait_for()
+            reply.fill("Unsent draft")
+            desk.locator("[data-tab=history]").click()
+            desk.locator("[data-tab=messages]").click()
+            assert reply.input_value() == "Unsent draft"
             chat.bring_to_front()
             chat.locator(".send input").fill("Yes")
             chat.locator(".send button").click()
-            chat.locator(".bubble.customer").nth(1).wait_for()
+            chat.locator(".message.customer").nth(1).wait_for()
             assert chat.locator(".agent").count() == 2
             desk.bring_to_front()
             desk.locator("#thread .send input").fill(
@@ -89,7 +127,11 @@ def check():
 
 if __name__ == "__main__":
     try:
-        check()
+        from argparse import ArgumentParser
+
+        parser = ArgumentParser(description=__doc__)
+        parser.add_argument("--offline", action="store_true")
+        check(offline=parser.parse_args().offline)
     except Exception as e:
         import traceback
 

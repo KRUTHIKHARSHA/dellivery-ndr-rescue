@@ -282,7 +282,18 @@ def create_app(config=None, rescue=None):
         return FileResponse(ROOT / "frontend" / "index.html")
 
     @web.get("/{asset}")
-    def assets(asset: Literal["style.css", "config.js", "desk.js"]):
+    def assets(
+        asset: Literal[
+            "style.css",
+            "config.js",
+            "desk.js",
+            "mark.svg",
+            "inter.woff2",
+            "Inter-LICENSE.txt",
+        ],
+    ):
+        if asset == "inter.woff2":
+            return FileResponse(ROOT / "frontend" / asset, media_type="font/woff2")
         return FileResponse(ROOT / "frontend" / asset)
 
     return web

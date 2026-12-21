@@ -47,9 +47,10 @@ Both chat surfaces call the same service. Judge case IDs are unguessable capabil
 python -m unittest discover -v
 python -m evals.replay
 node --check frontend/desk.js
+python -m tests.browser_smoke --offline
 ```
 
-Offline replay requires the original private pilot archive in the project root. No archive contents belong in Git. For explicit live tests run the following separately. They create synthetic sandbox records and private Supabase cases. Allow the TMS quota window to reset between batches. Browser smoke uses locally installed Microsoft Edge.
+The offline browser check uses Edge and in-memory shipments to test desktop and mobile navigation, drafts, customer replies and desk takeover. Offline replay requires the original private pilot archive in the project root. No archive contents belong in Git. For explicit live tests run the following separately. They create synthetic sandbox records and private Supabase cases. Allow the TMS quota window to reset between batches. Browser smoke uses locally installed Microsoft Edge.
 
 ```powershell
 python -m tests.live_booking
