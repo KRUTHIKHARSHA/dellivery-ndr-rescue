@@ -8,7 +8,7 @@ const demoPassword = $('#demo-password').textContent;
 
 function enterDesk(session){
   sessionStorage.setItem(sessionKey, session);
-  location.assign('./desk.html');
+  location.assign('./desk');
 }
 
 function showPassword(show){
@@ -28,7 +28,7 @@ async function settings(){
 function login(){
   // Keep existing customer links working without loading the operator desk.
   if(new URLSearchParams(location.hash.slice(1)).has('chat')){
-    location.replace('./desk.html'+location.hash);
+    location.replace('./desk'+location.hash);
     return;
   }
   addEventListener('pageshow',()=>{

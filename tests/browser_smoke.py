@@ -54,7 +54,7 @@ def check(offline=False):
             desk.on("pageerror", lambda _: errors.append("desk"))
             base = "http://127.0.0.1:8178/"
             Path("test-results").mkdir(exist_ok=True)
-            desk.goto(base + "desk.html")
+            desk.goto(base + "desk")
             desk.locator("#signin").wait_for()
             desk.locator("#pilot").wait_for()
             assert not desk.locator("#shell").count()
@@ -73,14 +73,42 @@ def check(offline=False):
                     requests.append(request.method)
 
             desk.on("request", record)
+            desk.goto(base + "desk.html?demo")
+            desk.locator("#live.sample").wait_for()
+            assert desk.url == base + "desk?demo"
+            desk.locator("#exit").click()
             desk.locator("#demo").click()
             desk.locator("#live.sample").wait_for()
             assert not desk.locator("#login").count()
             assert desk.locator(".row").count() == 8
+            assert desk.url == base + "desk?demo"
             desk.screenshot(path="test-results/demo.png")
+            desk.select_option("#sorter", "old")
+            assert desk.locator(".row .awb").first.inner_text() == "DEMO820101"
+            desk.select_option("#sorter", "new")
+            desk.keyboard.press("/")
+            desk.keyboard.type("paper moon")
+            assert desk.locator(".row").count() == 2
+            assert desk.locator("nav .active span").inner_text() == "2"
+            desk.click("[data-filter=desk]")
+            desk.click("#clearFilters")
+            desk.select_option("#reason", "ADDRESS_ISSUE")
+            assert desk.locator(".row").count() == 1
+            desk.click("#applied")
+            desk.locator(".row").first.focus()
+            desk.keyboard.press("ArrowDown")
+            assert (
+                desk.locator(".row")
+                .nth(1)
+                .evaluate("el => el===document.activeElement")
+            )
+            desk.keyboard.press("Home")
+            desk.keyboard.press("Enter")
+            desk.locator("#thread .confirm").wait_for()
             desk.locator(".caseheader a").click()
             desk.locator("#preview button").click()
             desk.locator("#take").click()
+            assert desk.locator("#thread .send button").is_disabled()
             desk.locator("#thread .send input").fill("Demo only")
             desk.locator("#thread .send button").click()
             desk.locator(".message.operator").wait_for()
@@ -111,6 +139,7 @@ def check(offline=False):
             assert desk.evaluate("document.documentElement.scrollHeight <= innerHeight")
             desk.locator(".metric").first.click()
             desk.locator("#guide button").click()
+            assert desk.url == base + "desk"
             print("Local dashboard ready", flush=True)
             desk.locator("#add").click()
             desk.locator("#newcase .primary").click()
@@ -172,7 +201,7 @@ def check(offline=False):
             print("Takeover, paused automation and operator reply passed", flush=True)
             desk.locator("#exit").click()
             desk.locator("#signin").wait_for()
-            desk.goto(base + "desk.html")
+            desk.goto(base + "desk")
             desk.locator("#signin").wait_for()
             assert not desk.locator("#shell").count()
             assert not errors

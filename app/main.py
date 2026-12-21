@@ -10,7 +10,7 @@ from dotenv import dotenv_values
 from fastapi import Depends, FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 from .feed import scan
@@ -278,9 +278,20 @@ def create_app(config=None, rescue=None):
         return {"messages": service.message(id, body.text, "pilot", token)}
 
     @web.get("/")
-    @web.get("/index.html")
     def index():
         return FileResponse(ROOT / "frontend" / "index.html")
+
+    @web.get("/desk")
+    def desk_page():
+        return FileResponse(ROOT / "frontend" / "desk.html")
+
+    @web.get("/index.html")
+    @web.get("/desk.html")
+    @web.get("/desk/")
+    def canonical_page(request: Request):
+        path = "/" if request.url.path == "/index.html" else "/desk"
+        query = request.url.query
+        return RedirectResponse(path + ("?" + query if query else ""), status_code=308)
 
     @web.get("/{asset}")
     def assets(
@@ -288,7 +299,6 @@ def create_app(config=None, rescue=None):
             "style.css",
             "config.js",
             "desk.js",
-            "desk.html",
             "demo.js",
             "login.js",
             "mark.svg",

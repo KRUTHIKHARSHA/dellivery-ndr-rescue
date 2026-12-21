@@ -25,9 +25,9 @@ $env:CREATE_PILOT_TENANT='1'
 
 Bootstrap fills only empty secret fields. With the explicit tenant flag and no configured pilot key it creates one sandbox tenant. Keep SECRET_KEY and ENCRYPTION_KEY stable across restarts. Losing the encryption key means losing access to existing cases. Never send these values to the browser. The runtime does not need DATABASE_URL.
 
-Open [the sign-in page](http://127.0.0.1:8000/). **Try the demo** opens a separate dashboard with eight fictional shipments. **Demo account details** fills the form for the same demo. Both work without Supabase authentication. Demo replies and changes stay in page memory and reset on reload. The customer view in this mode is a read-only preview.
+Open [the sign-in page](http://127.0.0.1:8000/). [Try the demo](http://127.0.0.1:8000/desk?demo) opens a separate dashboard with eight fictional shipments. **Demo account details** fills the form for the same demo. Both work without Supabase authentication. Demo replies and changes stay in page memory and reset on reload. The customer view in this mode is a read-only preview.
 
-For the connected sandbox flow below, select **Open local pilot**. Local development permits operator access on loopback without a password. Never expose development mode through a tunnel or public proxy.
+For the connected sandbox flow below, select **Open local pilot**. The desk uses `/desk`. The old HTML links redirect to the clean paths. Press `/` to search by brand or AWB. Use the arrow keys to move between focused shipments and Enter to open one. Local development permits operator access on loopback without a password. Never expose development mode through a tunnel or public proxy.
 
 1. Select **Open case**, choose a failure and language and create a fresh sandbox report. Alternatively open an existing AWB from the pilot tenant.
 2. Select **Customer view**. The link contains a private capability in its URL fragment. Do not publish it.

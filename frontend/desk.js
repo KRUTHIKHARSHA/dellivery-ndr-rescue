@@ -47,7 +47,7 @@ const sessionKey = 'rescue.operator';
 const session = customer || demo ? null : sessionStorage.getItem(sessionKey);
 const auth = customer ? invite.get('token') : session==='local' ? null : session;
 let demoApi, active = customer ? invite.get('chat') : '', rows=[], filter='all', tab='messages';
-let lastView='', timer, polling=false, pending=false, pollInterval, oldest=false;
+let lastView='', timer, polling=false, pending=false, pollInterval;
 const drafts=new Map();
 let lastMetrics='', lastRows='', requestNumber=0;
 let pinned=true;
@@ -150,8 +150,10 @@ function metrics(){
     $('#metrics').innerHTML=markup;
     lastMetrics=markup;
   }
+}
+function updateCounts(matches){
   for(const btn of document.querySelectorAll('nav button')){
-    btn.querySelector('span').textContent=rows.filter(c=>inFilter(c,btn.dataset.filter)).length;
+    btn.querySelector('span').textContent=matches.filter(c=>inFilter(c,btn.dataset.filter)).length;
     const selected=filter===btn.dataset.filter;
     btn.classList.toggle('active',selected);
     btn.setAttribute('aria-pressed',selected);
@@ -160,22 +162,37 @@ function metrics(){
 function inFilter(c,which){
   return which==='all'|| (which==='desk'?c.owner==='desk':c.phase===which);
 }
-function visibleRows(){
+function visibleRows(renderCounts=false){
   const q=$('#query').value.toLowerCase().trim(), reason=$('#reason').value;
-  const visible=rows.filter(c=>inFilter(c,filter) && (!reason||c.reason===reason)
-    && (c.awb+' '+c.brand).toLowerCase().includes(q));
-  return oldest?visible.reverse():visible;
+  const matches=rows.filter(c=>(!reason||c.reason===reason) && (c.awb+' '+c.brand).toLowerCase().includes(q));
+  if(renderCounts)updateCounts(matches);
+  const visible=matches.filter(c=>inFilter(c,filter));
+  return $('#sorter').value==='old'?visible.reverse():visible;
+}
+function monogram(brand){
+  const words=brand.trim().split(/\s+/);
+  const letters=words.slice(0,2).map(word=>Array.from(word)[0]).join('').toUpperCase();
+  const color=(brand.toUpperCase().codePointAt(0)||0)%6;
+  return `<span class="monogram tone-${color}" aria-hidden="true">${esc(letters)}</span>`;
 }
 function renderList(){
-  const visible=visibleRows(), reason=$('#reason').value, list=$('#rows');
+  const visible=visibleRows(true), reason=$('#reason').value, list=$('#rows');
+  const count=visible.length+' matching shipments';
+  if($('#result-count').textContent!==count)$('#result-count').textContent=count;
   $('#applied').hidden=!reason;
-  $('#applied').innerHTML=esc(reasons[reason]||'')+icon('close');
+  if(reason)$('#applied').innerHTML=esc(reasons[reason])+icon('close');
+  $('#applied').setAttribute('aria-label','Remove filter '+(reasons[reason]||''));
   const markup=visible.map(c=>`
     <button class="row ${c.id===active?'active':''}" data-id="${esc(c.id)}" aria-current="${c.id===active}">
-      <span class="rowhead"><span class="awb">${esc(c.awb)}</span><time title="${date(c.latest)} · IST">${time(c.latest)}</time></span>
-      <span class="rowmeta">${esc(c.brand)}<span>·</span>${esc(reasons[c.reason]||c.reason)}</span>
-      <span class="rowfoot">${badge(c)}<span class="language">${esc(languages[c.lang]||c.lang)}</span></span>
-    </button>`).join('') || empty('No matching cases',rows.length?'Try another filter or search.':'Open a case to start a conversation.');
+      ${monogram(c.brand)}
+      <span class="rowbody">
+        <span class="rowhead"><span class="merchant">${esc(c.brand)}</span><time title="${date(c.latest)} · IST">${time(c.latest)}</time></span>
+        <span class="rowmeta"><span class="awb">${esc(c.awb)}</span><span>·</span>${esc(languages[c.lang]||c.lang)}</span>
+        <span class="rowfoot">${badge(c)}<span class="failure">${esc(reasons[c.reason]||c.reason)}</span></span>
+      </span>
+    </button>`).join('') || (rows.length?
+      empty('No matching shipments','Try another search or filter.')+'<button class="secondary" id="clearFilters">Clear filters</button>':
+      empty('No shipments yet','Open a case to start a conversation.'));
   if(lastRows===markup)return;
   const focus=list.contains(document.activeElement)?document.activeElement.dataset.id:null;
   list.innerHTML=markup;
@@ -211,7 +228,7 @@ function handler(c){
   const desk=c.owner==='desk', stopped=c.blocked||c.phase==='opted_out';
   const canResume=['waiting','confirm','collecting'].includes(c.phase);
   const text=stopped?'Contact disabled':desk?'You’re handling this case':'Assistant is active';
-  const button=stopped||desk&&!canResume?'':`<button id="take">${icon(desk?'spark':'headset')}${desk?'Resume assistant':'Take over'}</button>`;
+  const button=stopped||desk&&!canResume?'':`<button id="take" class="secondary">${icon(desk?'spark':'headset')}${desk?'Resume assistant':'Take over'}</button>`;
   return `<footer><div class="handling">${icon(stopped?'alert':desk?'headset':'spark')}${text}${button}</div>${desk&&!stopped?composer():''}</footer>`;
 }
 function shipment(c){
@@ -261,8 +278,9 @@ function renderCase(c){
     root.innerHTML=`<section class="conversation">
       <div class="caseheader">
         <button id="back" class="quiet" aria-label="Back to queue">${icon('back-arrow')}</button>
-        <h2>${esc(c.awb)}</h2>${badge(c)}
-        <a href="${url}" rel="noopener" target="_blank" aria-label="Customer view"><span>Customer view</span>${icon('out')}</a>
+        ${monogram(c.brand)}
+        <div class="case-title"><h2 title="${esc(c.brand)}">${esc(c.brand)}</h2><span title="${esc(c.awb)}">${esc(c.awb)}</span></div>${badge(c)}
+        <a class="secondary" href="${url}" rel="noopener" target="_blank" aria-label="Customer view" title="Customer view"><span>Customer view</span>${icon(demo?'person':'out')}</a>
         <button id="showDetails" class="quiet" aria-label="Show shipment details">${icon('panel')}</button>
       </div>
       <div class="tabs">${[['messages','msg','Conversation'],['history','history','Timeline']].map(([name,symbol,title])=>
@@ -292,10 +310,10 @@ function renderCase(c){
     });
     if($('#take')) $('#take').onclick=async ev=>{
       const btn=ev.currentTarget;
-      btn.disabled=true;
+      btn.disabled=true;btn.setAttribute('aria-busy','true');
       try{await api('desk/'+c.id,{command:desk?'resume':'take'});await refresh();}
       catch(e){notify(e.message);}
-      finally{btn.disabled=false;}
+      finally{btn.disabled=false;btn.removeAttribute('aria-busy');}
     };
   }
   const log=root.querySelector('.messages');
@@ -311,13 +329,16 @@ function renderCase(c){
   if(form){
     const field=form.querySelector('input');
     field.value=drafts.get(c.id)||'';
-    field.oninput=()=>drafts.set(c.id,field.value);
+    const button=form.querySelector('button');
+    const updateSend=()=>{button.disabled=field.readOnly||!field.value.trim();};
+    updateSend();
+    field.oninput=()=>{drafts.set(c.id,field.value);updateSend();};
     if(focused)field.focus();
     form.onsubmit=async ev=>{
       ev.preventDefault();
       if(!field.value.trim()||field.readOnly)return;
-      const button=form.querySelector('button');
       button.disabled=true;
+      button.setAttribute('aria-busy','true');
       const body={text:field.value.trim()};
       if(!customer)body.command='send';
       field.readOnly=true;
@@ -327,7 +348,7 @@ function renderCase(c){
         field.value='';await refresh();
         if(c.id===active){bottom();root.querySelector('.send input')?.focus();}
       }catch(e){notify(e.message);}
-      finally{button.disabled=false;field.readOnly=false;}
+      finally{button.removeAttribute('aria-busy');field.readOnly=false;updateSend();}
     };
   }
 }
@@ -360,7 +381,7 @@ async function selectCase(id,open=false){
     const c=await api('desk/'+id);
     if(request!==requestNumber)return;
     renderCase(c);
-    if(open){bottom();$('#back').focus({preventScroll:true});}
+    if(open){bottom();if($('#back').offsetWidth)$('#back').focus({preventScroll:true});}
   }catch(e){
     if(request!==requestNumber)return;
     if(!lastView){
@@ -430,7 +451,9 @@ async function init(){
     $('#exit').title='Exit demo';
     $('#exit').setAttribute('aria-label','Exit demo');
     $('#preview button').onclick=()=>$('#preview').close();
-    $('#source').replaceChildren(new Option('New demo shipment','sample'));
+    $('#source').value='sample';
+    $('#source').closest('label').hidden=true;
+    $('#open-title').textContent='Open a demo case';
     $('#newfields p').textContent='This sample stays in this tab. Refreshing resets the demo.';
     $('#guide p').textContent='These numbers reflect the sample cases in this tab. Filters only change the queue.';
     $('#metrics').setAttribute('aria-label','Demo metrics');
@@ -446,21 +469,26 @@ async function init(){
   $('#query').oninput=applyFilters;
   $('#reason').onchange=applyFilters;
   $('#applied').onclick=()=>{$('#reason').value='';applyFilters();$('#reason').focus();};
-  function setSort(value){
-    oldest=value;
-    $('#sorter').title=oldest?'Oldest activity first':'Newest activity first';
-    $('#sorter').setAttribute('aria-label',oldest?'Sort by newest activity':'Sort by oldest activity');
-    $('#sorter').classList.toggle('selected',oldest);
-  }
-  $('#sorter').onclick=()=>{
-    setSort(!oldest);notify($('#sorter').title);applyFilters();
+  $('#sorter').onchange=applyFilters;
+  $('#rows').onkeydown=e=>{
+    if(!['ArrowDown','ArrowUp','Home','End'].includes(e.key))return;
+    const current=e.target.closest('.row');
+    if(!current)return;
+    e.preventDefault();
+    const next={ArrowDown:current.nextElementSibling,ArrowUp:current.previousElementSibling,
+      Home:current.parentElement.firstElementChild,End:current.parentElement.lastElementChild};
+    next[e.key]?.focus();
   };
   $('#rows').onclick=e=>{
+    if(e.target.closest('#clearFilters')){
+      $('#query').value='';$('#reason').value='';filter='all';applyFilters();$('#query').focus();
+      return;
+    }
     const row=e.target.closest('[data-id]');if(!row)return;
     selectCase(row.dataset.id,true).catch(e=>notify(e.message));
   };
   document.querySelectorAll('nav button').forEach(btn=>btn.onclick=()=>{
-    filter=btn.dataset.filter;metrics();applyFilters();
+    filter=btn.dataset.filter;applyFilters();
   });
   $('#definitions').innerHTML=measures.map(([title,symbol,description])=>
     `<dt>${icon(symbol)}${title}</dt><dd>${description}</dd>`).join('');
@@ -476,20 +504,20 @@ async function init(){
     }
   });
   $('#add').onclick=()=>{$('#formerror').textContent='';$('#open').showModal();};
-  $('#cancel').onclick=()=>$('#open').close();
+  $('#dismiss').onclick=$('#cancel').onclick=()=>$('#open').close();
   $('#source').onchange=()=>{
     const existing=$('#source').value==='lookup';
     $('#awbfield').hidden=!existing;$('#newfields').hidden=existing;$('#awb').required=existing;
   };
   $('#newcase').onsubmit=async e=>{
-    e.preventDefault();const btn=e.submitter;btn.disabled=true;
+    e.preventDefault();const btn=e.submitter;btn.disabled=true;btn.setAttribute('aria-busy','true');
     $('#formerror').textContent='';
     try{
       const sample=$('#source').value==='sample';
       const result=await api('desk/'+(sample?'sample':'open'),sample?
         {language:$('#language').value,reason:$('#newreason').value}:{awb:$('#awb').value});
       tab='messages';filter='all';$('#query').value='';$('#reason').value='';
-      setSort(false);
+      $('#sorter').value='new';
       $('#thread').classList.remove('show-details');
       $('#shell').classList.add('in-case');
       $('#rows').scrollTop=0;
@@ -497,7 +525,7 @@ async function init(){
       try{await selectCase(result.id,true);}catch(e){notify(e.message);}
       await refresh();
     }catch(e){$('#formerror').textContent=e.message;}
-    finally{btn.disabled=false;}
+    finally{btn.disabled=false;btn.removeAttribute('aria-busy');}
   };
   show();
 }

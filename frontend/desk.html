@@ -22,7 +22,7 @@
   <symbol id="search" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></symbol>
   <symbol id="new" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
   <symbol id="out" viewBox="0 0 24 24"><path d="M13 4h7v7M20 4 9 15m0-10H5v14h14v-4"/></symbol>
-  <symbol id="send" viewBox="0 0 24 24"><path d="M12 20V4m-7 7 7-7 7 7"/></symbol>
+  <symbol id="send" viewBox="0 0 24 24"><path d="m21 3-7 18-4-7-7-4zM10 14 21 3"/></symbol>
   <symbol id="info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 16v-5M12 7.7v.3"/></symbol>
   <symbol id="headset" viewBox="0 0 24 24"><path d="M3 13v-2a9 9 0 0 1 18 0v5a4 4 0 0 1-4 4h-5M3 12h4v5H5a2 2 0 0 1-2-2zM21 12h-4v5h3"/></symbol>
   <symbol id="history" viewBox="0 0 24 24"><path d="M3 11a9 9 0 1 1 2 7M3 5v6h6M12 7v5l3 2"/></symbol>
@@ -30,7 +30,8 @@
   <symbol id="copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M15 5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2"/></symbol>
   <symbol id="back-arrow" viewBox="0 0 24 24"><path d="M20 12H4m7-7-7 7 7 7"/></symbol>
   <symbol id="sliders" viewBox="0 0 24 24"><path d="M3 7h4m5 0h9M3 17h9m5 0h4"/><circle cx="9.5" cy="7" r="2.5"/><circle cx="14.5" cy="17" r="2.5"/></symbol>
-  <symbol id="sort" viewBox="0 0 24 24"><path d="M7 4v16m-4-4 4 4 4-4M17 20V4m-4 4 4-4 4 4"/></symbol>
+  <symbol id="chevron" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="stack" viewBox="0 0 24 24"><path d="M2 7l10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5"/></symbol>
   <symbol id="calendar" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18m-13 5 3 3 5-5"/></symbol>
   <symbol id="globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></symbol>
   <symbol id="store" viewBox="0 0 24 24"><path d="M4 12v9h16v-9M3 9l2-6h14l2 6a3 3 0 0 1-6 0 3 3 0 0 1-6 0 3 3 0 0 1-6 0ZM9 21v-6h6v6"/></symbol>
@@ -60,7 +61,7 @@
       <div class="actions">
         <span id="live" role="status">Connecting</span>
         <button class="primary" id="add"><svg><use href="#new"/></svg>Open case</button>
-        <button id="exit" title="Sign out" aria-label="Sign out">
+        <button class="secondary" id="exit" title="Sign out" aria-label="Sign out">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 3H4v18h6M9 12h12m-5-5 5 5-5 5"/></svg><span>Sign out</span>
         </button>
       </div>
@@ -71,13 +72,19 @@
     <div class="workspace">
       <section class="queue" aria-label="Shipment queue">
         <div class="queue-title">
-          <h2>Shipment queue</h2>
-          <button id="sorter" class="quiet" aria-label="Sort by oldest activity" title="Newest activity first"><svg><use href="#sort"/></svg></button>
+          <h2><svg aria-hidden="true"><use href="#stack"/></svg>Shipment queue</h2>
+          <label class="order">
+            <select id="sorter" aria-label="Sort by activity">
+              <option value="new">Newest</option>
+              <option value="old">Oldest</option>
+            </select>
+            <svg aria-hidden="true"><use href="#chevron"/></svg>
+          </label>
         </div>
         <div class="filters">
           <label class="search"><svg><use href="#search"/></svg><input type="search" id="query" aria-label="Search shipments" placeholder="Search AWB or brand"><kbd>/</kbd></label>
           <label class="reason-picker" title="Filter by failure reason">
-            <svg><use href="#sliders"/></svg>
+            <svg aria-hidden="true"><use href="#sliders"/></svg><span>Filter</span>
             <select id="reason" aria-label="Filter by failure reason"><option value="">All reasons</option></select>
           </label>
         </div>
@@ -87,6 +94,7 @@
           <button data-filter="scheduled">Scheduled <span></span></button>
         </nav>
         <button id="applied" hidden></button>
+        <div class="sr-only" id="result-count" role="status"></div>
         <div id="rows"></div>
       </section>
       <section class="focus" id="thread" aria-label="Selected shipment"></section>
@@ -104,7 +112,8 @@
       <p>This creates a test shipment in the TMS sandbox. No customer will be contacted.</p>
     </div>
     <label id="awbfield" hidden>AWB<input id="awb" maxlength="80" placeholder="Shipment identifier"></label>
-    <div id="formerror" role="alert"></div><button class="primary">Start conversation</button>
+    <div id="formerror" role="alert"></div>
+    <div class="modal-actions"><button type="button" id="dismiss" class="secondary">Cancel</button><button class="primary">Start conversation<svg aria-hidden="true"><use href="#msg"/></svg></button></div>
   </form>
 </dialog>
 <dialog id="guide" aria-labelledby="metric-title">

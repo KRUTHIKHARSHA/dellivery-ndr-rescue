@@ -29,3 +29,9 @@ Codex ran 21 unit tests, checked the existing pilot queue read-only in headless 
 After the owner reported a dashboard visible below the sign-in form, Codex separated the pages, added a sign-in illustration, a one-click demo, public sample credentials and sign-out. Demo cases and replies exist only in page memory. The local pilot keeps its existing development access on loopback.
 
 Codex ran the 21 unit tests, checked the JavaScript syntax and used headless Edge to verify the page separation, demo isolation, mobile layout, customer invite flow, takeover and exit. The local preview was checked on port 8000. The operator login and session clearing check used mocked authentication and queue responses. No live Supabase sign-in or external deployment was performed.
+
+## 21 December 2026 | Shipment queue, actions and clean URLs
+
+Codex used [Carbon button guidance](https://carbondesignsystem.com/components/button/usage/) and [W3C target size guidance](https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html) to refine the action hierarchy and queue controls. The new desk highlights the brand and selected shipment, filters counts by the current search and failure reason, and supports keyboard navigation. Local routes redirect old HTML paths. Vercel uses [clean URLs](https://vercel.com/docs/project-configuration/vercel-json#cleanurls).
+
+Codex ran 21 unit tests, verified local redirects and extended the offline Edge flow to cover filtering, ordering, keyboard selection and disabled sending. Browser screenshots covered seven viewport widths from 320 to 1920 pixels. The Vercel settings were checked locally. No external deployment or live shipment action occurred.
