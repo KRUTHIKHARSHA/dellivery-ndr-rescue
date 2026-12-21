@@ -13,6 +13,42 @@
 </head>
 <body>
 <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <!-- Original sample merchant marks. Only the demo resolves data-demo-brand. -->
+  <symbol id="paper-moon" data-demo-brand="Paper Moon" viewBox="0 0 40 40">
+    <rect width="40" height="40" rx="12" fill="#ede9ff"/>
+    <path fill="#5632bc" d="M22 6.5a13.6 13.6 0 1 0 11.3 18.7A13.8 13.8 0 0 1 22 6.5Z"/>
+    <path fill="#8764ed" d="M22 6.5 7.6 24.9A13.6 13.6 0 0 1 22 6.5Z"/>
+    <path fill="#321982" d="m7.6 24.9 25.7.3A13.6 13.6 0 0 1 22 33.6Z"/>
+    <path fill="#8056e4" d="M28 6.5q.7 5.1 5.8 5.8-5.1.7-5.8 5.8-.7-5.1-5.8-5.8 5.1-.7 5.8-5.8Z"/>
+  </symbol>
+  <symbol id="skyline-home" data-demo-brand="Skyline Home" viewBox="0 0 40 40">
+    <rect width="40" height="40" rx="12" fill="#e1efff"/>
+    <circle cx="28" cy="11" r="4" fill="#ffad45"/>
+    <path fill="#194abe" d="M6 31V18l13-11v24Z"/>
+    <path fill="#4384f4" d="M19 7 34 19v12H19Z"/>
+    <path fill="#e1efff" d="M10 31V21l9-7.5L30 22v9h-4v-7l-7-5.5-5 4.3V31Z"/>
+    <path fill="#173994" d="m21 21 5 4v6h-5Z"/>
+  </symbol>
+  <symbol id="cedar-studio" data-demo-brand="Cedar Studio" viewBox="0 0 40 40">
+    <rect width="40" height="40" rx="12" fill="#def3e9"/>
+    <path stroke="#12513f" stroke-width="3" d="M20 24v9"/>
+    <path fill="#105946" d="M20 10 5 30h30Z"/>
+    <path fill="#def3e9" d="M20 7 8 25h24Z"/>
+    <path fill="#138464" d="M20 7 8 23h24Z"/>
+    <path fill="#def3e9" d="m20 5-9 13h18Z"/>
+    <path fill="#23a579" d="m20 4-9 12h18Z"/>
+  </symbol>
+  <symbol id="everyday-edit" data-demo-brand="Everyday Edit" viewBox="0 0 40 40">
+    <rect width="40" height="40" rx="12" fill="#ffebdf"/>
+    <path fill="#c43f24" d="m11 9 22 0-5 6H10ZM9 18h18l-5 6H8ZM7 27h23l-5 6H6Z" transform="translate(0 -1)"/>
+    <path fill="#ff8550" d="M11 8h11l-5 6h-7Zm-2 9h11l-5 6H8Zm-2 9h11l-5 6H6Z"/>
+  </symbol>
+  <symbol id="indigo-lane" data-demo-brand="Indigo Lane" viewBox="0 0 40 40">
+    <rect width="40" height="40" rx="12" fill="#e6e9ff"/>
+    <circle cx="20" cy="20" r="14" fill="#363692"/>
+    <path d="M4 20c12-13 17 12 32-2M4 25c12-13 17 12 32-2" stroke="#e6e9ff" stroke-width="2.4"/>
+    <circle cx="23" cy="12" r="2.6" fill="#adb9ff"/>
+  </symbol>
   <symbol id="box" viewBox="0 0 24 24"><path d="m3 7 9-5 9 5v10l-9 5-9-5zM3 7l9 5 9-5M12 12v10M7.5 4.5l9 5v4"/></symbol>
   <symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></symbol>
   <symbol id="person" viewBox="0 0 24 24"><circle cx="12" cy="7.5" r="3.8"/><path d="M5 21v-1q0-5 7-5t7 5v1"/></symbol>
@@ -74,6 +110,7 @@
       </div>
     </div>
   </header>
+  <div id="desk-issue" hidden></div>
   <main>
     <section id="metrics" aria-label="All-time sandbox metrics"></section>
     <div class="workspace">
@@ -159,5 +196,6 @@
   <div class="panelhead"><h2>Customer view</h2><button class="quiet" aria-label="Close"><svg><use href="#close"/></svg></button></div>
   <div id="preview-chat"></div>
 </dialog>
+<div id="load-status" class="sr-only" role="status"></div>
 <div id="toast" role="status" hidden></div>
 </body></html>

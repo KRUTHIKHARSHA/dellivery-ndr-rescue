@@ -119,7 +119,11 @@ nav .active span{color:inherit;background:#e3eeff}
 .row.active{background:#eef5ff;border-color:#bdd6ff}
 .row:focus-visible{outline-offset:-2px}
 .rowbody{flex:1;min-width:0}
-.monogram{width:35px;height:35px;display:grid;place-items:center;flex:none;border-radius:11px;letter-spacing:-.035em;font-weight:500;font-size:13px;margin-top:2px}
+.merchant-mark{width:35px;height:35px;display:grid;place-items:center;flex:none;border-radius:11px;letter-spacing:-.035em;font-weight:500;font-size:13px;margin-top:2px}
+.merchant-mark.logo svg{width:100%;height:100%;stroke:none}
+.merchant-mark.initials{overflow:hidden}
+#preview h2{display:flex;align-items:center;gap:10px}
+#preview .merchant-mark,#customer .merchant-mark{margin:0}
 .tone-0{background:#e4eeee;color:#24626a}
 .tone-1{background:#e5f4ee;color:#16664e}
 .tone-2{background:#eae5ff;color:#6045aa}
@@ -132,17 +136,18 @@ time{font-size:11.5px;color:var(--muted);white-space:nowrap;letter-spacing:0;fon
 .rowfoot{justify-content:flex-start;gap:8px}
 .failure{color:#53637b;font-size:12px;line-height:1.25;overflow-wrap:anywhere}
 #clearFilters{display:flex;margin:0 auto}
-.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.sr-only{position:absolute;top:0;left:0;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 @container(max-width:365px){
   .reason-picker span{display:none}
   .row{gap:8px}
   .rowfoot{gap:6px}
-  .row .monogram{width:30px;height:30px;border-radius:9px;font-size:12px}
+  .row .merchant-mark{width:30px;height:30px;border-radius:9px;font-size:12px}
   .failure{font-size:11.5px}
   .row .pill{font-size:11px;padding-inline:7px;gap:4px}
 }
 @container(max-width:325px){
-  .row .monogram,kbd{display:none}
+  kbd{display:none}
+  .row .merchant-mark{width:27px;height:27px;border-radius:8px;font-size:11px}
   .queue-title h2{font-size:15px}
   nav button{font-size:11px;padding-inline:2px;gap:3px}
   nav button span{font-size:10px;padding-inline:2px;min-width:14px}
@@ -157,7 +162,7 @@ time{font-size:11.5px;color:var(--muted);white-space:nowrap;letter-spacing:0;fon
 
 /* Case and activity */
 .caseheader{padding:0 var(--side);min-height:72px;gap:11px}
-.caseheader .monogram{width:39px;height:39px;margin:0}
+.caseheader .merchant-mark{width:39px;height:39px;margin:0}
 .case-title{min-width:0}
 .case-title span{display:block;margin-top:2px;font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .caseheader h2{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -170,7 +175,7 @@ time{font-size:11.5px;color:var(--muted);white-space:nowrap;letter-spacing:0;fon
 #take:active{background:#d0e3ff}
 .primary:active{background:#153fa3;box-shadow:none}
 .primary:disabled:not([aria-busy]){cursor:default;opacity:1;background:#e8edf5;color:#8292ac;box-shadow:none}
-[aria-busy=true] svg{display:none}
+button[aria-busy=true] svg{display:none}
 button[aria-busy=true]:before{content:"";border:2px solid currentColor;border-top-color:transparent;border-radius:50%;width:12px;height:12px;animation:spin .85s linear infinite}
 @keyframes spin{to{transform:rotate(1turn)}}
 @media(prefers-reduced-motion:reduce){
@@ -319,7 +324,6 @@ dialog::backdrop{background:#17294055}
   .proxy{display:none}
   .caseheader{gap:8px}
   .caseheader a{padding-inline:8px}
-  .caseheader .monogram{display:none}
   .metric{padding-inline:16px}
 }
 @media(max-width:1110px){
@@ -337,7 +341,7 @@ dialog::backdrop{background:#17294055}
 }
 @media(max-width:910px){
   :root{--gap:12px;--pad:14px}
-  .caseheader a span,.caseheader .monogram{display:none}
+  .caseheader a span{display:none}
   .metric{padding-inline:12px}
   .metric-label svg{width:16px}
   .metric:last-child .sparkline{width:25%}
@@ -366,7 +370,6 @@ dialog::backdrop{background:#17294055}
   .in-case .focus{display:grid}
   #back{display:flex}
   .caseheader{padding:8px;min-height:62px;gap:5px}
-  .caseheader .monogram{display:none}
   .case-title span{font-size:11px}
   .caseheader a{width:36px;padding:0;flex:none}
   .in-case .details{padding-top:6px}
@@ -553,4 +556,61 @@ dialog::backdrop{background:#17294055}
   #days button{height:27px}
   .picker{padding:10px}
   .date-actions{position:sticky;bottom:0;background:white;padding-top:5px}
+}
+
+/* Keep the same panel geometry while waiting for data. */
+.ghost{display:block;flex:none;background:#e8edf4;border-radius:6px;width:45%;height:12px}
+@media(prefers-reduced-motion:no-preference){
+  .ghost{animation:breathe 1.55s ease-in-out infinite alternate}
+  @keyframes breathe{from{opacity:.58}to{opacity:1}}
+}
+.ghost.tile{height:36px;width:36px;border-radius:11px}
+.ghost-copy{display:grid;gap:9px;flex:1}
+.ghost-copy .ghost:first-child{width:39%;height:14px}
+.ghost-copy .ghost:nth-child(2){width:63%;height:10px}
+.ghost-copy .ghost:nth-child(3){width:79%;height:17px;border-radius:9px}
+[aria-busy=true]>.metric{justify-content:center;pointer-events:none;gap:14px}
+.metric .ghost:first-child{width:44%}
+.metric .ghost:nth-child(2){width:23%;height:24px}
+.metric .ghost:last-child{width:27%;height:23%;position:absolute;right:var(--side);bottom:20%;background:#f1f4f8}
+.ghost-row{display:flex;align-items:flex-start;gap:11px;padding:clamp(13px,1.8vh,20px) calc(var(--inset) - 6px);border-bottom:1px solid #eff2f6}
+.ghost-row>.ghost:last-child{height:10px;width:15%}
+.queue[aria-busy=true] #rows{overflow:hidden}
+.queue[aria-busy=true] nav button span{color:transparent}
+#thread[aria-busy=true] .conversation{position:relative}
+#thread[aria-busy=true] #back{position:absolute;top:14px;left:6px}
+#thread[aria-busy=true] .caseheader{gap:12px}
+.ghost.action{width:22%;height:32px;border-radius:9px}
+.tabs.ghost-tabs{height:39px;flex:none}
+.ghost-tabs .ghost{width:18%}
+.ghost-tabs .ghost+.ghost{width:13%}
+.ghost-log{flex:1;display:flex;flex-direction:column;gap:24px;overflow:hidden;padding:28px var(--side)}
+.ghost-log .ghost{width:45%;height:48px;border-radius:4px 15px 15px}
+.ghost-log .ghost:nth-child(odd){align-self:flex-end;background:#edf3fc;width:62%;border-radius:15px 4px 15px 15px}
+.ghost-log .ghost:first-child{height:65px}
+.ghost-log .ghost:last-child{width:31%}
+.ghost-footer{padding:16px var(--side);border-top:1px solid var(--line)}
+.ghost-footer .ghost{height:36px;width:100%;border-radius:10px}
+.details .panelhead .ghost{width:55%;height:15px}
+.details .illustration.ghost{width:100%;height:clamp(84px,13vh,152px);background:#eff3f9}
+.details .tracking.ghost-copy{flex:none}
+.ghost-facts{border-block:1px solid var(--line);padding-block:20px;display:grid;gap:24px}
+.ghost-facts>div{display:flex;justify-content:space-between}
+.ghost-facts .ghost{width:36%}
+.ghost-facts .ghost+.ghost{width:27%}
+#customer[aria-busy=true] .caseheader{border-bottom:1px solid var(--line)}
+#desk-issue,#customer>.empty{margin:auto}
+.empty .secondary{margin-top:16px}
+@media(max-width:760px){
+  #thread[aria-busy=true] .caseheader{padding:10px 16px 10px 46px}
+  #customer[aria-busy=true] .caseheader{padding-inline:var(--side)}
+  .ghost.tile{width:30px;height:30px}
+}
+
+@container(max-width:560px){
+  .caseheader .merchant-mark{width:32px;height:32px;font-size:12px;border-radius:9px}
+  .caseheader a span{display:none}
+}
+@container(max-width:369px){
+  .caseheader .merchant-mark{display:none}
 }

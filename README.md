@@ -34,6 +34,12 @@ For the connected sandbox flow below, select **Open local pilot**. The desk uses
 3. Request a valid non-Sunday slot within three days. Correct it before confirming. Check the operations timeline for the verified result.
 4. In another case, use **Take over** before confirmation, send an operator message and check that automation has paused. STOP is permanent for the contact.
 
+## Merchant artwork and loading
+
+The shipment queue and chat header identify the merchant. The five fictional stores have original SVG marks in `frontend/desk.html`, each registered by `data-demo-brand`. For an approved connected merchant, add a reviewed inline SVG symbol there with a unique ID, a square viewBox and `data-brand` matching the brand field. Matching ignores case and repeated spaces. Names without artwork use initials. The browser never fetches a logo from a shipment-provided URL.
+
+Skeleton cards appear only while data is missing. Background refreshes preserve the displayed conversation. The pulse respects the browser’s reduced-motion setting.
+
 ## Evaluation contract
 
 Set ENABLE_EVAL_API=true on the backend under test and restart. Production must enable this explicitly. The test suite injects the flag for isolated tests. Use synthetic credentials only.

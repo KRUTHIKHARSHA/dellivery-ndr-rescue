@@ -36,6 +36,7 @@ function login(){
     password.value='';
     showPassword(false);
     $('#submit').disabled=false;
+    $('#submit').removeAttribute('aria-busy');
     $('#error').hidden=!location.search.includes('expired');
     $('#error').textContent='Your session ended or access was denied. Sign in again.';
   });
@@ -65,6 +66,7 @@ function login(){
       return;
     }
     $('#submit').disabled=true;
+    $('#submit').setAttribute('aria-busy','true');
     try{
       const config=await settings();
       if(!config.url||!config.anon)throw Error();
@@ -80,6 +82,7 @@ function login(){
       $('#error').textContent='Couldn’t sign in. Check your connection and operator credentials.';
       $('#error').hidden=false;
       $('#submit').disabled=false;
+      $('#submit').removeAttribute('aria-busy');
     }finally{password.value='';}
   };
 }

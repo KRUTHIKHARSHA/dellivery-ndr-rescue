@@ -73,7 +73,22 @@ def check(offline=False):
                     requests.append(request.method)
 
             desk.on("request", record)
-            desk.goto(base + "desk.html?demo")
+            # Delay the real demo module to test loading without artificial UI waits.
+            pending = []
+            desk.route("**/demo.js", lambda route: pending.append(route))
+            desk.goto(base + "desk.html?demo", wait_until="domcontentloaded")
+            desk.locator("#rows .ghost-row").first.wait_for()
+            assert desk.locator("#metrics .metric").count() == 4
+            assert desk.locator("#thread .ghost-log").is_visible()
+            assert desk.locator("#add").is_disabled()
+            desk.emulate_media(reduced_motion="reduce")
+            assert desk.locator(".ghost").first.evaluate(
+                "el => getComputedStyle(el).animationName === 'none'"
+            )
+            desk.screenshot(path="test-results/desk-loading.png")
+            pending.pop().continue_()
+            desk.unroute("**/demo.js")
+            desk.emulate_media(reduced_motion="no-preference")
             desk.locator("#live.sample").wait_for()
             assert desk.url == base + "desk?demo"
             desk.locator("#exit").click()
@@ -82,6 +97,15 @@ def check(offline=False):
             assert not desk.locator("#login").count()
             assert desk.locator(".row").count() == 8
             assert desk.url == base + "desk?demo"
+            assert not desk.locator(".ghost").count()
+            logos = desk.locator(".row .logo use").evaluate_all(
+                "marks => marks.map(el=>el.getAttribute('href'))"
+            )
+            assert len(logos) == 8 and len(set(logos)) == 5
+            assert (
+                desk.locator(".caseheader .logo use").get_attribute("href") == logos[0]
+            )
+            assert desk.evaluate("merchantMark('Unknown Brand').includes('>UB<')")
             desk.screenshot(path="test-results/demo.png")
             desk.click("#reason")
             desk.click('[data-order="old"]')
@@ -155,6 +179,7 @@ def check(offline=False):
             assert desk.locator(".step").first.locator(".latest").is_visible()
             desk.click("[data-tab=messages]")
             desk.locator(".caseheader a").click()
+            assert desk.locator("#preview h2 .logo").is_visible()
             desk.locator("#preview button").click()
             desk.locator("#take").click()
             assert desk.locator("#thread .send button").is_disabled()

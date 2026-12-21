@@ -54,6 +54,10 @@ function badge(c){
 const invite = new URLSearchParams(location.hash.slice(1));
 const demo = new URLSearchParams(location.search).has('demo');
 const customer = !demo && invite.has('chat');
+// A customer link pasted into an existing /desk tab only changes the fragment.
+addEventListener('hashchange',()=>{
+  if(!demo&&(customer||new URLSearchParams(location.hash.slice(1)).has('chat')))location.reload();
+});
 const sessionKey = 'rescue.operator';
 const session = customer || demo ? null : sessionStorage.getItem(sessionKey);
 const auth = customer ? invite.get('token') : session==='local' ? null : session;
@@ -365,11 +369,23 @@ function visibleRows(renderCounts=false){
   const visible=matches.filter(c=>inFilter(c,filter));
   return order==='old'?visible.reverse():visible;
 }
-function monogram(brand){
-  const words=brand.trim().split(/\s+/);
-  const letters=words.slice(0,2).map(word=>Array.from(word)[0]).join('').toUpperCase();
-  const color=(brand.toUpperCase().codePointAt(0)||0)%6;
-  return `<span class="monogram tone-${color}" aria-hidden="true">${esc(letters)}</span>`;
+// Match only explicitly registered artwork. Shipment data never supplies an image URL.
+const brandKey=name=>name.normalize('NFC').trim().replace(/\s+/g,' ').toLowerCase();
+const merchantLogos=new Map();
+for(const symbol of document.querySelectorAll(demo?'symbol[data-demo-brand]':'symbol[data-brand]')){
+  merchantLogos.set(brandKey(symbol.dataset.demoBrand||symbol.dataset.brand),symbol.id);
+}
+const segmenter=typeof Intl.Segmenter==='function'?new Intl.Segmenter(undefined,{granularity:'grapheme'}):null;
+function merchantMark(brand){
+  const key=brandKey(brand||'');
+  const logo=merchantLogos.get(key);
+  if(logo)return `<span class="merchant-mark logo" aria-hidden="true">${icon(logo)}</span>`;
+  if(!key)return `<span class="merchant-mark tone-0" aria-hidden="true">${icon('store')}</span>`;
+  const letters=key.split(' ').slice(0,2).map(word=>
+    segmenter?segmenter.segment(word).containing(0).segment:Array.from(word)[0]
+  ).join('').toUpperCase();
+  const tone=Array.from(key).reduce((n,ch)=>(n*31+ch.codePointAt(0))%997,0)%6;
+  return `<span class="merchant-mark initials tone-${tone}" aria-hidden="true">${esc(letters)}</span>`;
 }
 function renderList(){
   const visible=visibleRows(true), list=$('#rows');
@@ -379,7 +395,7 @@ function renderList(){
   const today=dayKey(Date.now());
   const markup=visible.map(c=>`
     <button class="row ${c.id===active?'active':''}" data-id="${esc(c.id)}" aria-current="${c.id===active}">
-      ${monogram(c.brand)}
+      ${merchantMark(c.brand)}
       <span class="rowbody">
         <span class="rowhead"><span class="merchant">${esc(c.brand)}</span><time title="${date(c.latest)} · ${time(c.latest)} IST">${dayKey(c.latest)===today?time(c.latest):shortDay.format(asUTC(dayKey(c.latest)))}</time></span>
         <span class="rowmeta"><span class="awb">${esc(c.awb)}</span><span>·</span>${esc(languages[c.lang]||c.lang)}</span>
@@ -493,8 +509,84 @@ function bottom(){
   const log=$('.messages');
   if(log){pinned=true;log.scrollTop=log.scrollHeight;}
 }
+// Replace only missing data. Background refreshes leave the current view usable.
+function casePlaceholder(root){
+  logResize.disconnect();
+  const header=`<div class="caseheader" aria-hidden="true">
+    <span class="ghost tile"></span><div class="ghost-copy"><i class="ghost"></i><i class="ghost"></i></div>
+    <span class="ghost action"></span></div>`;
+  const chat=`<div class="ghost-log" aria-hidden="true">
+    <i class="ghost"></i><i class="ghost"></i><i class="ghost"></i><i class="ghost"></i>
+    </div><div class="ghost-footer" aria-hidden="true"><i class="ghost"></i></div>`;
+  root.setAttribute('aria-busy','true');
+  root.innerHTML=customer?header+chat:`
+    <section class="conversation">
+      ${header}
+      <div class="tabs ghost-tabs" aria-hidden="true"><i class="ghost"></i><i class="ghost"></i></div>
+      ${chat}
+    </section>
+    <aside class="details" aria-hidden="true">
+      <div class="panelhead"><i class="ghost"></i></div>
+      <div class="illustration ghost"></div>
+      <div class="tracking ghost-copy"><i class="ghost"></i><i class="ghost"></i></div>
+      <div class="ghost-facts">${'<div><i class="ghost"></i><i class="ghost"></i></div>'.repeat(5)}</div>
+    </aside>`;
+  if(!customer){
+    const back=document.createElement('button');
+    back.className='quiet';
+    back.id='back';
+    back.setAttribute('aria-label','Back to queue');
+    back.innerHTML=icon('back-arrow');
+    back.onclick=backToQueue;
+    root.querySelector('.conversation').prepend(back);
+  }
+}
+function deskBusy(loading){
+  $('.queue').inert=loading;
+  $('#add').disabled=loading;
+  for(const target of [$('#metrics'),$('.queue')])target.setAttribute('aria-busy',String(loading));
+}
+function deskPlaceholder(){
+  deskBusy(true);
+  $('#load-status').textContent='Loading shipments';
+  $('#metrics').innerHTML=`<div class="metric" aria-hidden="true">
+    <i class="ghost"></i><i class="ghost"></i><i class="ghost"></i>
+  </div>`.repeat(4);
+  $('#rows').innerHTML=`<div class="ghost-row" aria-hidden="true">
+    <i class="ghost tile"></i><div class="ghost-copy"><i class="ghost"></i>
+    <i class="ghost"></i><i class="ghost"></i></div><i class="ghost"></i>
+  </div>`.repeat(8);
+  casePlaceholder($('#thread'));
+}
+function finishInitialLoad(){
+  if(!$('.queue').inert)return;
+  $('#desk-issue').hidden=true;
+  $('main').hidden=false;
+  deskBusy(false);
+  $('#load-status').textContent='';
+}
+function retryPanel(root,title,message,retry){
+  $('#load-status').textContent='';
+  root.setAttribute('aria-busy','false');
+  root.innerHTML=empty(title,message);
+  const button=document.createElement('button');
+  button.className='secondary';
+  button.textContent='Try again';
+  button.onclick=retry;
+  root.querySelector('.empty').append(button);
+}
+function deskUnavailable(){
+  $('#load-status').textContent='';
+  $('#live').textContent='Offline';
+  $('#live').className='';
+  $('main').hidden=true;
+  $('#desk-issue').hidden=false;
+  retryPanel($('#desk-issue'),'Desk unavailable','Couldn’t load your shipments. Check your connection and try again.',()=>location.reload());
+}
 function renderCase(c){
   const root=customer?$('#customer'):$('#thread');
+  root.setAttribute('aria-busy','false');
+  $('#load-status').textContent='';
   const signature=JSON.stringify([tab,newestEvent,c]);
   if(signature===lastView)return;
   logResize.disconnect();
@@ -507,7 +599,7 @@ function renderCase(c){
   lastView=signature;
   const desk=c.owner==='desk', stopped=c.blocked||c.phase==='opted_out';
   if(customer){
-    root.innerHTML=`<header>${mark}<div><h2>${esc(c.brand)}</h2>
+    root.innerHTML=`<header>${merchantMark(c.brand)}<div><h2>${esc(c.brand)}</h2>
       <p>${esc(c.awb)} · ${desk?'Operations':'Delivery support'}</p></div></header>`+
       messages(c)+(stopped?'<p role="status">Chat closed</p>':composer());
   }else{
@@ -515,7 +607,7 @@ function renderCase(c){
     root.innerHTML=`<section class="conversation">
       <div class="caseheader">
         <button id="back" class="quiet" aria-label="Back to queue">${icon('back-arrow')}</button>
-        ${monogram(c.brand)}
+        ${merchantMark(c.brand)}
         <div class="case-title"><h2 title="${esc(c.brand)}">${esc(c.brand)}</h2><span title="${esc(c.awb)}">${esc(c.awb)}</span></div>${badge(c)}
         <a class="secondary" href="${url}" rel="noopener" target="_blank" aria-label="Customer view" title="Customer view"><span>Customer view</span>${icon(demo?'person':'out')}</a>
         <button id="showDetails" class="quiet" aria-label="Show shipment details">${icon('panel')}</button>
@@ -529,6 +621,7 @@ function renderCase(c){
       preview.removeAttribute('target');
       preview.onclick=e=>{
         e.preventDefault();
+        $('#preview h2').innerHTML=merchantMark(c.brand)+esc(c.brand);
         $('#preview-chat').innerHTML=messages(c,true);
         $('#preview').showModal();
         const log=$('#preview .messages');
@@ -613,15 +706,19 @@ async function selectCase(id,open=false){
   const root=$('#thread');
   if(!id){
     lastView='';
+    logResize.disconnect();
     root.dataset.id='';
+    $('#load-status').textContent='';
+    root.setAttribute('aria-busy','false');
     root.innerHTML=empty('No case selected','Open a case or adjust your filters.');
     $('#shell').classList.remove('in-case');
     return;
   }
-  if(root.dataset.id!==id){
+  if(root.dataset.id!==id||!lastView){
     lastView='';
     root.dataset.id=id;
-    root.innerHTML='<div class="empty" role="status">Loading conversation…</div>';
+    if(root.getAttribute('aria-busy')!=='true')casePlaceholder(root);
+    $('#load-status').textContent='Loading conversation';
   }
   try{
     const c=await api('desk/'+id);
@@ -631,7 +728,8 @@ async function selectCase(id,open=false){
   }catch(e){
     if(request!==requestNumber)return;
     if(!lastView){
-      root.innerHTML=empty('Could not load case','Retry from the shipment queue.');
+      retryPanel(root,'Could not load case','The shipment queue is still available.',
+        ()=>selectCase(id,true).catch(error=>notify(error.message)));
       $('#shell').classList.remove('in-case');
     }
     throw e;
@@ -658,14 +756,22 @@ async function refresh(){
     rows=[...new Map(all.map(c=>[c.id,c])).values()];
 
     metrics();
+    finishInitialLoad();
     const visible=visibleRows();
     if(selection===requestNumber)await selectCase(visible.some(c=>c.id===active)?active:visible[0]?.id);
     else renderList();
     $('#live').textContent=demo?'Demo':'Live';$('#live').className=demo?'sample':'good';
   }catch(e){
     $('#live').textContent='Offline';$('#live').className='';
-    if(customer)$('#customer').innerHTML=empty('Chat unavailable','Check your invite or try again later.');
-    notify(e.message);lastView='';
+    if(customer&&!lastView){
+      $('#load-status').textContent='';
+      retryPanel($('#customer'),'Chat unavailable','Check your invite or try again later.',()=>{
+        casePlaceholder($('#customer'));
+        refresh();
+      });
+    }else if(!customer&&!lastMetrics){
+      deskUnavailable();
+    }else notify(e.message);
   }finally{polling=false;if(pending){pending=false;refresh();}}
 }
 function leaveDesk(expired=false){
@@ -675,8 +781,11 @@ function leaveDesk(expired=false){
   location.replace(expired?'./?expired':'./');
 }
 function show(){
-  $('#shell').hidden=customer;
-  $('#customer').hidden=!customer;
+  if(customer){
+    $('#customer').hidden=false;
+    $('#load-status').textContent='Loading conversation';
+    casePlaceholder($('#customer'));
+  }
   refresh();
   if(demo)return;
   clearInterval(pollInterval);
@@ -685,7 +794,10 @@ function show(){
 async function init(){
   if(customer){show();return;}
   if(!demo&&!session){leaveDesk();return;}
+  $('.brand').innerHTML=mark+'Rescue';
   $('#exit').onclick=()=>leaveDesk();
+  deskPlaceholder();
+  $('#shell').hidden=false;
   addEventListener('pageshow',e=>{
     if(e.persisted&&!demo&&session!==sessionStorage.getItem(sessionKey))location.replace('./');
   });
@@ -707,7 +819,6 @@ async function init(){
     leaveDesk(true);
     return;
   }
-  document.querySelectorAll('.brand').forEach(el=>el.innerHTML=mark+'Rescue');
   for(const [key,value] of Object.entries(reasons)){
     $('#newreason').add(new Option(value,key));
   }
@@ -773,4 +884,7 @@ async function init(){
   };
   show();
 }
-init().catch(()=>notify('Unable to load the desk. Please refresh to try again.'));
+init().catch(()=>{
+  if(customer)notify('Unable to load the chat. Please refresh to try again.');
+  else deskUnavailable();
+});

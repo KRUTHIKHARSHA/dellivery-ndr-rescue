@@ -41,3 +41,9 @@ Codex ran 21 unit tests, verified local redirects and extended the offline Edge 
 Codex added reason-specific icons and labels, a filter menu with counts and sorting, a calendar for inclusive failed-attempt dates in IST, and a dated event timeline with message text and reversible order. The eight fictional demo cases now span multiple days so the calendar can be exercised. The connected case records were left unchanged.
 
 Codex ran 21 unit tests, expanded the offline browser checks to cover combined filtering, calendar navigation, search focus and activity order, and inspected Edge layouts from 320 to 1920 pixels with the browser set to a US timezone. The first expanded check typed the search shortcut into an already focused field. The corrected test checks focus and the shortcut separately and passed.
+
+## 21 December 2026 | Merchant artwork and loading states
+
+Codex drew five fictional merchant marks as SVG symbols and added brand matching, fallback initials, loading skeletons and retry controls. The demo artwork is scoped to the sample desk. No customer photographs or remote logo service were used.
+
+Codex ran 21 unit tests and the offline Edge smoke test. Local browser checks simulated slow responses, failed loading, recovery, switching shipments out of order, reduced motion and background refresh. A one-pixel overflow and a customer link that did not switch views in the same tab were found, fixed and retested. Screens were checked at widths from 320 to 1920 pixels. No external deployment or connected shipment update occurred.
