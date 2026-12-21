@@ -23,3 +23,9 @@ After the owner confirmed an unbilled free-tier project, Codex enabled Gemini 3.
 At the owner's request, Codex redesigned the dashboard and mobile customer chat, drew the SVG parcel mark and illustration, bundled Inter with its OFL license, and added an offline browser test. The layout draws on [Apple split views](https://developer.apple.com/design/human-interface-guidelines/split-views) and [Android list-detail layouts](https://developer.android.com/develop/ui/compose/layouts/adaptive/list-detail). Metric charts use the pilot case opening and resolution events. Scheduled re-attempts remain a proxy for rescue.
 
 Codex ran 21 unit tests, checked the existing pilot queue read-only in headless Edge at widths from 350 through 1920 pixels and tested customer replies and human takeover using an in-memory shipment. Browser checks caught a hidden panel layout error and a duplicate back-button ID. The offline test also needed blank public config fields. All three were fixed and the checks rerun. The browser widths simulate devices. Production sign-in and physical phones were outside this check. No external deployment or live shipment action occurred.
+
+## 21 December 2026 | Sign-in and sample desk
+
+After the owner reported a dashboard visible below the sign-in form, Codex separated the pages, added a sign-in illustration, a one-click demo, public sample credentials and sign-out. Demo cases and replies exist only in page memory. The local pilot keeps its existing development access on loopback.
+
+Codex ran the 21 unit tests, checked the JavaScript syntax and used headless Edge to verify the page separation, demo isolation, mobile layout, customer invite flow, takeover and exit. The local preview was checked on port 8000. The operator login and session clearing check used mocked authentication and queue responses. No live Supabase sign-in or external deployment was performed.

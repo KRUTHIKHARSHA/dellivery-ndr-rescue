@@ -41,9 +41,13 @@ function badge(c){
   return '<span class="pill '+esc(phase)+'">'+esc(phases[phase]||phase)+'</span>';
 }
 const invite = new URLSearchParams(location.hash.slice(1));
-const customer = invite.has('chat');
-let auth = invite.get('token') || '', active = customer ? invite.get('chat') : '', rows=[], filter='all', tab='messages';
-let lastView='', timer, polling=false, pending=false, pollInterval, config, oldest=false, detailOpen=false;
+const demo = new URLSearchParams(location.search).has('demo');
+const customer = !demo && invite.has('chat');
+const sessionKey = 'rescue.operator';
+const session = customer || demo ? null : sessionStorage.getItem(sessionKey);
+const auth = customer ? invite.get('token') : session==='local' ? null : session;
+let demoApi, active = customer ? invite.get('chat') : '', rows=[], filter='all', tab='messages';
+let lastView='', timer, polling=false, pending=false, pollInterval, oldest=false;
 const drafts=new Map();
 let lastMetrics='', lastRows='', requestNumber=0;
 let pinned=true;
@@ -64,6 +68,7 @@ function notify(message){
   timer=setTimeout(()=>$('#toast').hidden=true,4500);
 }
 async function api(path,body,mid){
+  if(demo)return demoApi(path,body);
   const headers={};
   if(auth) headers.Authorization='Bearer '+auth;
   if(mid) headers['X-Message-ID']=mid;
@@ -72,9 +77,7 @@ async function api(path,body,mid){
   const data=await res.json();
   if(!res.ok){
     if(!customer && [401,403].includes(res.status) && ['access_denied','sign_in_required'].includes(data.error)){
-      clearInterval(pollInterval);
-      $('#login').hidden=false;
-      $('#shell').hidden=true;
+      leaveDesk(true);
     }
     throw new Error(errors[data.error] || 'Request failed. Check access and try again.');
   }
@@ -179,12 +182,12 @@ function renderList(){
   lastRows=markup;
   if(focus)Array.from(list.children).find(b=>b.dataset.id===focus)?.focus({preventScroll:true});
 }
-function messages(c){
+function messages(c,asCustomer=customer){
   let previous='';
   const items=c.events.filter(e=>e.text).map(e=>{
     const stamp=day(e.at), separator=stamp===previous?'':'<div class="date">'+stamp+'</div>';
     previous=stamp;
-    const label=customer && e.type==='customer'?'You':labels[e.type];
+    const label=asCustomer && e.type==='customer'?'You':labels[e.type];
     return separator+`<div class="message ${esc(e.type)}">
       <div class="byline">${icon(e.type==='agent'?'spark':e.type==='customer'?'person':'headset')}
       <span>${esc(label)}</span><time>${time(e.at)}</time></div>
@@ -224,7 +227,7 @@ function shipment(c){
     <dl class="facts">${facts.map(([symbol,title,value])=>`<div><dt>${icon(symbol)}${title}</dt><dd>${esc(value)}</dd></div>`).join('')}</dl>
     <div class="assignment"><span>Assigned to</span><div><span class="assignee">${icon(c.owner==='desk'?'headset':'spark')}</span>
       ${c.owner==='desk'?'Operations desk':'Rescue assistant'}</div></div>
-    <div class="sandbox">${icon('box')}Sandbox pilot</div>
+    <div class="sandbox">${icon('box')}${demo?'Demo · Sample data':'Sandbox pilot'}</div>
   </aside>`;
 }
 
@@ -254,7 +257,7 @@ function renderCase(c){
       <p>${esc(c.awb)} · ${desk?'Operations':'Delivery support'}</p></div></header>`+
       messages(c)+(stopped?'<p role="status">Chat closed</p>':composer());
   }else{
-    const url='#chat='+encodeURIComponent(c.id)+'&token='+encodeURIComponent(c.invite);
+    const url=demo?'#preview':'#chat='+encodeURIComponent(c.id)+'&token='+encodeURIComponent(c.invite);
     root.innerHTML=`<section class="conversation">
       <div class="caseheader">
         <button id="back" class="quiet" aria-label="Back to queue">${icon('back-arrow')}</button>
@@ -266,6 +269,17 @@ function renderCase(c){
         `<button data-tab="${name}" aria-pressed="${tab===name}">${icon(symbol)}${title}</button>`).join('')}</div>
       ${tab==='history'?history(c):messages(c)+handler(c)}
     </section>`+shipment(c);
+    if(demo){
+      const preview=$('.caseheader a');
+      preview.removeAttribute('target');
+      preview.onclick=e=>{
+        e.preventDefault();
+        $('#preview-chat').innerHTML=messages(c,true);
+        $('#preview').showModal();
+        const log=$('#preview .messages');
+        log.scrollTop=log.scrollHeight;
+      };
+    }
     $('#back').onclick=backToQueue;
     $('#showDetails').onclick=()=>{root.classList.add('show-details');$('#closeDetails').focus();};
     $('#closeDetails').onclick=()=>{root.classList.remove('show-details');$('#showDetails').focus();};
@@ -380,20 +394,50 @@ async function refresh(){
     const visible=visibleRows();
     if(selection===requestNumber)await selectCase(visible.some(c=>c.id===active)?active:visible[0]?.id);
     else renderList();
-    $('#live').textContent='Live';$('#live').className='good';
+    $('#live').textContent=demo?'Demo':'Live';$('#live').className=demo?'sample':'good';
   }catch(e){
     $('#live').textContent='Offline';$('#live').className='';
     if(customer)$('#customer').innerHTML=empty('Chat unavailable','Check your invite or try again later.');
     notify(e.message);lastView='';
   }finally{polling=false;if(pending){pending=false;refresh();}}
 }
+function leaveDesk(expired=false){
+  clearInterval(pollInterval);
+  $('#shell').hidden=true;
+  if(!demo)sessionStorage.removeItem(sessionKey);
+  location.replace(expired?'./?expired':'./');
+}
 function show(){
-  $('#login').hidden=true;$('#shell').hidden=customer;$('#customer').hidden=!customer;
-  refresh();clearInterval(pollInterval);
+  $('#shell').hidden=customer;
+  $('#customer').hidden=!customer;
+  refresh();
+  if(demo)return;
+  clearInterval(pollInterval);
   pollInterval=setInterval(()=>{if(!document.hidden)refresh();},customer?4000:8000);
 }
 async function init(){
   if(customer){show();return;}
+  if(!demo&&!session){leaveDesk();return;}
+  $('#exit').onclick=()=>leaveDesk();
+  addEventListener('pageshow',e=>{
+    if(e.persisted&&!demo&&session!==sessionStorage.getItem(sessionKey))location.replace('./');
+  });
+  if(demo){
+    const {createDemo}=await import('./demo.js');
+    demoApi=createDemo();
+    document.title='Demo · Rescue';
+    $('#exit span').textContent='Exit demo';
+    $('#exit').title='Exit demo';
+    $('#exit').setAttribute('aria-label','Exit demo');
+    $('#preview button').onclick=()=>$('#preview').close();
+    $('#source').replaceChildren(new Option('New demo shipment','sample'));
+    $('#newfields p').textContent='This sample stays in this tab. Refreshing resets the demo.';
+    $('#guide p').textContent='These numbers reflect the sample cases in this tab. Filters only change the queue.';
+    $('#metrics').setAttribute('aria-label','Demo metrics');
+  }else if(session==='local'&&!(await api('config')).local){
+    leaveDesk(true);
+    return;
+  }
   document.querySelectorAll('.brand').forEach(el=>el.innerHTML=mark+'Rescue');
   for(const [key,value] of Object.entries(reasons)){
     $('#reason').add(new Option(value,key));$('#newreason').add(new Option(value,key));
@@ -455,19 +499,6 @@ async function init(){
     }catch(e){$('#formerror').textContent=e.message;}
     finally{btn.disabled=false;}
   };
-  config=await api('config');
-  if(config.local){show();return;}
-  $('#login').hidden=false;
-  $('#login form').onsubmit=async e=>{
-    e.preventDefault();const [email,password]=e.target.querySelectorAll('input');
-    try{
-      const r=await fetch(config.url+'/auth/v1/token?grant_type=password',{method:'POST',
-        headers:{apikey:config.anon,'Content-Type':'application/json'},
-        body:JSON.stringify({email:email.value,password:password.value})});
-      password.value='';
-      if(!r.ok)throw Error();
-      auth=(await r.json()).access_token;show();
-    }catch{notify('Sign-in failed. Check your operator account.');}
-  };
+  show();
 }
-init().catch(()=>notify('Unable to connect to the backend.'));
+init().catch(()=>notify('Unable to load the desk. Please refresh to try again.'));

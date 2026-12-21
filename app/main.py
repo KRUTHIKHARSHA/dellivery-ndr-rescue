@@ -278,6 +278,7 @@ def create_app(config=None, rescue=None):
         return {"messages": service.message(id, body.text, "pilot", token)}
 
     @web.get("/")
+    @web.get("/index.html")
     def index():
         return FileResponse(ROOT / "frontend" / "index.html")
 
@@ -287,6 +288,9 @@ def create_app(config=None, rescue=None):
             "style.css",
             "config.js",
             "desk.js",
+            "desk.html",
+            "demo.js",
+            "login.js",
             "mark.svg",
             "inter.woff2",
             "Inter-LICENSE.txt",

@@ -25,7 +25,9 @@ $env:CREATE_PILOT_TENANT='1'
 
 Bootstrap fills only empty secret fields. With the explicit tenant flag and no configured pilot key it creates one sandbox tenant. Keep SECRET_KEY and ENCRYPTION_KEY stable across restarts. Losing the encryption key means losing access to existing cases. Never send these values to the browser. The runtime does not need DATABASE_URL.
 
-Open [the local desk](http://127.0.0.1:8000/). Local development permits operator access on loopback without a password. Never expose development mode through a tunnel or public proxy.
+Open [the sign-in page](http://127.0.0.1:8000/). **Try the demo** opens a separate dashboard with eight fictional shipments. **Demo account details** fills the form for the same demo. Both work without Supabase authentication. Demo replies and changes stay in page memory and reset on reload. The customer view in this mode is a read-only preview.
+
+For the connected sandbox flow below, select **Open local pilot**. Local development permits operator access on loopback without a password. Never expose development mode through a tunnel or public proxy.
 
 1. Select **Open case**, choose a failure and language and create a fresh sandbox report. Alternatively open an existing AWB from the pilot tenant.
 2. Select **Customer view**. The link contains a private capability in its URL fragment. Do not publish it.
@@ -70,7 +72,7 @@ Run `python -m tests.live_gemini` only with an unbilled project. This creates fo
 ## Deployment plan
 
 - Railway runs the Procfile command with one web service and APP_ENV=production. Only HTTPS is appropriate externally. Configure the server secrets in Railway. Set FRONTEND_URL to the exact Vercel origin. GET /health is liveness and GET /ready checks database reachability.
-- Vercel serves only the frontend directory. Set the public HTTPS backend origin in frontend/config.js. Only the Supabase URL and publishable key are returned by /api/config. Operator sign-in uses Supabase Auth with a verified email matching ADMIN_EMAIL on the backend. Create a dedicated test operator privately. There are no public passwords. Set ENABLE_SANDBOX_TOOLS=true only if synthetic case creation should be available to the signed-in operator.
+- Vercel serves only the frontend directory. Set the public HTTPS backend origin in frontend/config.js. Only the Supabase URL and publishable key are returned by /api/config. Operator sign-in uses Supabase Auth with a verified email matching ADMIN_EMAIL on the backend. Create a dedicated test operator privately. The demo credentials only select sample data. The connected desk keeps the operator access token in session storage for the current tab. Sign out clears it. Set ENABLE_SANDBOX_TOOLS=true only if synthetic case creation should be available to the signed-in operator.
 - Schedule authenticated POST /api/jobs about once per minute with Supabase Cron, using a secret stored outside the repository in the Authorization Bearer header. The default idle service does not run a permanent worker. Without this trigger, reminders, background scans and delayed recovery will not advance. This schedule is **not installed**. Measure actual credit use and adjust before release.
 - Keep web hosting, database, scheduled requests and model calls inside the approved free allowances. Verify quotas and uptime through 31 January. No availability guarantee has been established.
 

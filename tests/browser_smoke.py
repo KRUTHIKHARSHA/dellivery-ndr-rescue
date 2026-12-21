@@ -52,7 +52,60 @@ def check(offline=False):
             desk = browser.new_page(viewport={"width": 1410, "height": 870})
             errors = []
             desk.on("pageerror", lambda _: errors.append("desk"))
-            desk.goto("http://127.0.0.1:8178/")
+            base = "http://127.0.0.1:8178/"
+            Path("test-results").mkdir(exist_ok=True)
+            desk.goto(base + "desk.html")
+            desk.locator("#signin").wait_for()
+            desk.locator("#pilot").wait_for()
+            assert not desk.locator("#shell").count()
+            assert desk.evaluate("document.querySelector('.brand img').naturalWidth>0")
+            desk.mouse.wheel(0, 1500)
+            assert desk.evaluate("document.documentElement.scrollHeight <= innerHeight")
+            desk.screenshot(path="test-results/login.png")
+            # Both demo entrances must stay isolated from operator and chat APIs.
+            requests = []
+
+            def record(request):
+                if "/api/config" not in request.url and request.resource_type in (
+                    "fetch",
+                    "xhr",
+                ):
+                    requests.append(request.method)
+
+            desk.on("request", record)
+            desk.locator("#demo").click()
+            desk.locator("#live.sample").wait_for()
+            assert not desk.locator("#login").count()
+            assert desk.locator(".row").count() == 8
+            desk.screenshot(path="test-results/demo.png")
+            desk.locator(".caseheader a").click()
+            desk.locator("#preview button").click()
+            desk.locator("#take").click()
+            desk.locator("#thread .send input").fill("Demo only")
+            desk.locator("#thread .send button").click()
+            desk.locator(".message.operator").wait_for()
+            desk.locator("#add").click()
+            desk.locator("#newcase .primary").click()
+            desk.locator("#thread .waiting").wait_for()
+            assert desk.locator(".row").count() == 9
+            desk.locator("#exit").click()
+            desk.locator("#signin").wait_for()
+            desk.set_viewport_size({"width": 375, "height": 812})
+            desk.locator("#pilot").wait_for()
+            desk.screenshot(path="test-results/login-mobile.png")
+            desk.locator("summary").click()
+            desk.locator("#fill").click()
+            desk.locator("#submit").click()
+            desk.locator("#live.sample").wait_for()
+            assert desk.locator(".row").count() == 8
+            assert desk.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            desk.locator("#exit").click()
+            desk.locator("#signin").wait_for()
+            desk.remove_listener("request", record)
+            assert not requests
+            print("Separate login, demo isolation and exit passed", flush=True)
+            desk.set_viewport_size({"width": 1410, "height": 870})
+            desk.locator("#pilot").click()
             desk.locator("#live.good").wait_for()
             assert desk.locator("#login").is_hidden()
             assert desk.evaluate("document.documentElement.scrollHeight <= innerHeight")
@@ -65,7 +118,6 @@ def check(offline=False):
             desk.locator("#thread .waiting").wait_for()
             desk.locator(".row.active .waiting").wait_for()
             desk.locator("#thread .bubble").first.wait_for()
-            Path("test-results").mkdir(exist_ok=True)
             desk.screenshot(path="test-results/desk.png")
             desk.set_viewport_size({"width": 360, "height": 760})
             desk.locator("#back").click()
@@ -118,6 +170,11 @@ def check(offline=False):
             chat.bring_to_front()
             chat.locator(".operator").wait_for()
             print("Takeover, paused automation and operator reply passed", flush=True)
+            desk.locator("#exit").click()
+            desk.locator("#signin").wait_for()
+            desk.goto(base + "desk.html")
+            desk.locator("#signin").wait_for()
+            assert not desk.locator("#shell").count()
             assert not errors
             browser.close()
     finally:
