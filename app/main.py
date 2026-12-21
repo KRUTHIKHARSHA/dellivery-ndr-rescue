@@ -155,7 +155,10 @@ def create_app(config=None, rescue=None):
     @web.get("/ready")
     def ready():
         store.request("GET", "ndr_cases", {"select": "id", "limit": 0})
-        return {"status": "ready"}
+        return {
+            "status": "ready",
+            "gemini_enabled": bool(getattr(service.interpret, "enabled", False)),
+        }
 
     @web.get("/api/config")
     def settings(r: Request):

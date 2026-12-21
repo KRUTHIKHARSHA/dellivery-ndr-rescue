@@ -196,7 +196,11 @@ class RescueTests(unittest.TestCase):
             )
 
         self.svc.interpret = Interpreter(
-            {"GEMINI_MODEL": "gemini-3.1-flash-lite", "GEMINI_API_KEY": "test"},
+            {
+                "GEMINI_MODEL": "gemini-3.1-flash-lite",
+                "GEMINI_API_KEY": "test",
+                "GEMINI_FREE_TIER_CONFIRMED": "true",
+            },
             httpx.Client(transport=httpx.MockTransport(fake)),
         )
         self.say("Alice needs delivery later")
@@ -239,3 +243,50 @@ class RescueTests(unittest.TestCase):
         other = self.svc.start("SECOND", "offline", "pilot", generated_ndr="new")
         self.assertFalse(self.svc.store.blocked(other))
         self.assertTrue(self.svc.store.blocked(self.case()))
+
+    def test_no_billing_ack_or_unapproved_model_disables_generation(self):
+        from app.interpret import MODEL, Interpreter
+
+        client = Mock()
+        config = {"GEMINI_API_KEY": "fake", "GEMINI_MODEL": MODEL}
+        self.assertIsNone(Interpreter(config, client)("delivery later"))
+        config.update(GEMINI_FREE_TIER_CONFIRMED="true", GEMINI_MODEL="other-model")
+        self.assertIsNone(Interpreter(config, client)("delivery later"))
+        client.post.assert_not_called()
+
+    def test_model_quota_and_cooldown(self):
+        from app.interpret import MODEL, Interpreter
+
+        config = {
+            "GEMINI_API_KEY": "fake",
+            "GEMINI_MODEL": MODEL,
+            "GEMINI_FREE_TIER_CONFIRMED": "true",
+        }
+        client = Mock()
+        client.post.return_value = httpx.Response(429)
+        with patch("app.interpret.monotonic", return_value=0) as clock:
+            model = Interpreter(config, client)
+            for _ in range(5):
+                self.assertIsNone(model("delivery later"))
+            self.assertEqual(client.post.call_count, 1)
+            client.post.return_value = httpx.Response(503)
+            for i in range(3):
+                clock.return_value = 901 + i * 61
+                for _ in range(5):
+                    self.assertIsNone(model("delivery later"))
+                self.assertEqual(client.post.call_count, min(12, 5 + 4 * i))
+            clock.return_value = 1000 + 86400
+            self.assertTrue(model.reserve())
+
+    def test_policy_and_identifiers_stay_local(self):
+        self.svc.interpret = Mock()
+        for turn in ["Tomorrow morning", "Actually afternoon", "yes"]:
+            self.say(turn)
+        self.svc.interpret.assert_not_called()
+        for text in [
+            "नंबर 9876543210",
+            "Foo Street 42, 560001",
+            "9999999999",
+            "test@example.org",
+        ]:
+            self.assertEqual(safe_tokens(text), [])

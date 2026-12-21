@@ -1,19 +1,82 @@
 """Optional hint for unclear turns. Only allowlisted words can leave this module."""
 
 import re
+from collections import deque
+from threading import Lock
+from time import monotonic
 from typing import Literal
 
 import httpx
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 
 # This list deliberately excludes digits, names, identifiers and location tokens.
 SAFE = {
-    "want",
+    "parcel",
+    "drop",
+    "location",
+    "incorrect",
+    "another",
     "later",
+    "move",
+    "retry",
+    "dobara",
+    "phir",
+    "jagah",
+    "badalna",
+    "galat",
+    "pata",
+    "bhejna",
+    "aana",
+    "mujhe",
+    "baat",
+    "kisi",
+    "team",
+    "se",
+    "karni",
+    "hai",
+    "nahi",
+    "tha",
+    "सामान",
+    "पार्सल",
+    "भेज",
+    "भेजिए",
+    "घर",
+    "डिलीवरी",
+    "दूसरे",
+    "दिन",
+    "कोई",
+    "किसी",
+    "से",
+    "बाद",
+    "करना",
+    "चाहता",
+    "है",
+    "गलत",
+    "जगह",
+    "பார்சலை",
+    "தர",
+    "வர",
+    "மறுபடியும்",
+    "வேறு",
+    "நாளில்",
+    "வேண்டும்",
+    "இடம்",
+    "மாற்றம்",
+    "இடத்தை",
+    "மாற்ற",
+    "கட்டணம்",
+    "பணம்",
+    "இல்லை",
+    "உங்களிடம்",
+    "யாராவது",
+    "குழுவுடன்",
+    "வீட்டில்",
+    "இல்லாததால்",
+    "கொண்டு",
+    "want",
     "bring",
     "again",
     "package",
-    "parcel",
     "delivery",
     "deliver",
     "can",
@@ -30,11 +93,9 @@ SAFE = {
     "agent",
     "need",
     "time",
-    "another",
     "available",
     "missed",
     "reschedule",
-    "available",
     "home",
     "come",
     "try",
@@ -43,7 +104,6 @@ SAFE = {
     "me",
     "different",
     "day",
-    "move",
     "shift",
     "ghar",
     "chahiye",
@@ -62,14 +122,17 @@ SAFE = {
     "மீண்டும்",
     "உதவி",
     "முகவரி",
-    "மாற்ற",
     "நேரம்",
     "பேச",
     "விநியோகம்",
 }
 
 
+MODEL = "gemini-3.1-flash-lite"
+
+
 class Hint(BaseModel):
+    model_config = ConfigDict(extra="forbid")
     intent: Literal["schedule", "address", "handoff", "unknown"]
 
 
@@ -78,35 +141,79 @@ def safe_tokens(text):
 
 
 class Interpreter:
+    """One shared instance per web process. No paid fallback, tools or retries."""
+
     def __init__(self, config, client):
         self.model = config.get("GEMINI_MODEL")
         self.key = config.get("GEMINI_API_KEY")
+        self.enabled = bool(
+            self.key
+            and self.model == MODEL
+            and config.get("GEMINI_FREE_TIER_CONFIRMED") == "true"
+        )
         self.client = client
+        self.lock = Lock()
+        self.attempts = deque()
+        self.pause_until = 0
+
+    def reserve(self):
+        with self.lock:
+            now = monotonic()
+            while self.attempts and self.attempts[0] <= now - 86400:
+                self.attempts.popleft()
+            if now < self.pause_until or len(self.attempts) >= 12:
+                return False
+            if len(self.attempts) >= 4 and self.attempts[-4] > now - 60:
+                return False
+            self.attempts.append(now)
+            return True
 
     def __call__(self, text):
         tokens = safe_tokens(text)
-        if not self.key or self.model != "gemini-3.1-flash-lite" or len(tokens) < 2:
+        if not self.enabled or len(tokens) < 2 or not self.reserve():
             return None
         prompt = (
-            "Classify delivery keywords into schedule, address, handoff or unknown. Keywords: "
+            "Classify these privacy-filtered delivery keywords in English, Hindi, "
+            "Roman Hindi or Tamil. schedule means another delivery time or attempt. "
+            "address means changing or correcting a delivery location. handoff means "
+            "asking to speak to staff. Otherwise use unknown. Keywords: "
             + " ".join(tokens)
         )
         try:
             r = self.client.post(
                 "https://generativelanguage.googleapis.com/v1beta/models/"
-                + self.model
+                + MODEL
                 + ":generateContent",
                 headers={"x-goog-api-key": self.key},
-                timeout=5,
+                timeout=12,
+                follow_redirects=False,
                 json={
                     "contents": [{"parts": [{"text": prompt}]}],
                     "generationConfig": {
                         "temperature": 0,
+                        "maxOutputTokens": 128,
                         "responseMimeType": "application/json",
-                        "responseJsonSchema": Hint.model_json_schema(),
+                        "responseJsonSchema": {
+                            "type": "object",
+                            "properties": {
+                                "intent": {
+                                    "type": "string",
+                                    "enum": [
+                                        "schedule",
+                                        "address",
+                                        "handoff",
+                                        "unknown",
+                                    ],
+                                }
+                            },
+                            "required": ["intent"],
+                        },
                     },
                 },
             )
+            if r.status_code in (401, 403, 429):
+                with self.lock:
+                    self.pause_until = monotonic() + 900
             if r.is_success:
                 content = r.json()["candidates"][0]["content"]["parts"][0]["text"]
                 return Hint.model_validate_json(content).intent

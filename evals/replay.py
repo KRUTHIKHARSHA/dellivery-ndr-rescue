@@ -97,10 +97,15 @@ def run():
     totals = Counter()
     distinct = {}
     failures = Counter()
+    by_language = Counter()
+    passed = Counter()
     with patch("app.service.now", return_value=datetime(2026, 12, 21, 7, tzinfo=UTC)):
         for row in rows:
             result = score(row)
             totals.update(result)
+            by_language[row["language"]] += 1
+            if all(result.values()):
+                passed[row["language"]] += 1
             seq = tuple(row["customer_turns"])
             distinct[seq] = distinct.get(seq, True) and result["outcome_and_fields"]
             for criterion, ok in result.items():
@@ -113,6 +118,10 @@ def run():
         sum(distinct.values()),
         "/",
         len(distinct),
+    )
+    print(
+        "All checks by language",
+        {lang: (passed[lang], n) for lang, n in by_language.items()},
     )
     print("Failures", dict(failures))
     print(

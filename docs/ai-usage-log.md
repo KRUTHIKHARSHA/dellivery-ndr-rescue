@@ -13,3 +13,7 @@ Codex drafted [discovery](discovery.md) and the [Phase 0 review](phase-0-review.
 After Kruthik authorized building the pilot, Codex initialized local Git, created the FastAPI application, encrypted Supabase case storage, SQL migration and quota function, deterministic multilingual flows, optional Gemini hint adapter, browser interfaces and evaluation harness. Codex generated missing local credentials, provisioned a sandbox tenant and applied the additive migration. Existing user credentials were retained.
 
 Codex ran the offline suite and replay, live synthetic action checks, lost-response simulation, browser tests and a local jobs check. The [verification record](verification.md) includes failures, fixes, limitations and what the scores actually measure. No Gemini generation, paid purchase, public repository push, external web deployment or competition submission occurred. The owner still needs to review the implementation and explain it independently.
+
+## 21 December 2026 | Live multilingual Gemini check
+
+After the owner confirmed an unbilled free-tier project, Codex enabled Gemini 3.1 Flash-Lite locally, added request caps and cooldowns, extended the keyword vocabulary, wrote a four-language integration test, and verified the saved cases and sandbox effects. Gemini classified ambiguous delivery keywords. Application rules controlled the wording, confirmations and TMS updates. See [verification](verification.md) for scope and missing telemetry. No billing setup, external deployment or customer outreach was performed.

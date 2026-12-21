@@ -58,12 +58,19 @@ python -m tests.live_actions address opt-out
 python -m tests.browser_smoke
 ```
 
+## Gemini free-tier checks
+
+Local keyword classification requires GEMINI_API_KEY, GEMINI_MODEL=gemini-3.1-flash-lite and GEMINI_FREE_TIER_CONFIRMED=true. Check [the API key project](https://aistudio.google.com/api-keys) first. Leave billing unlinked. This flag records the operator's confirmation and cannot check the current Google billing account. If changing keys or billing settings, disable the flag and restart before rechecking. GET /ready reports whether the adapter is configured.
+
+The interpreter passes at most 24 allowlisted delivery terms to the model for ambiguous turns. It asks for one of four intent labels. A model cannot execute a shipment action. Clear scheduling requests, confirmations, opt-outs and address fields are handled locally. The model has no paid fallback or automatic retries. Local limits are 4 attempts per rolling minute and 12 per rolling 24 hours per process. A 401, 403 or 429 pauses calls for 15 minutes. These limits reset on restart and do not control project-wide billing.
+
+Run `python -m tests.live_gemini` only with an unbilled project. This creates four real sandbox cases and calls the live model for the initial ambiguous turn in each. It requires the private pilot pack for follow-ups. Use `python -m tests.live_gemini hi` to check one language. The offline suite never calls Gemini.
+
 ## Deployment plan
 
 - Railway runs the Procfile command with one web service and APP_ENV=production. Only HTTPS is appropriate externally. Configure the server secrets in Railway. Set FRONTEND_URL to the exact Vercel origin. GET /health is liveness and GET /ready checks database reachability.
 - Vercel serves only the frontend directory. Set the public HTTPS backend origin in frontend/config.js. Only the Supabase URL and publishable key are returned by /api/config. Operator sign-in uses Supabase Auth with a verified email matching ADMIN_EMAIL on the backend. Create a dedicated test operator privately. There are no public passwords. Set ENABLE_SANDBOX_TOOLS=true only if synthetic case creation should be available to the signed-in operator.
 - Schedule authenticated POST /api/jobs about once per minute with Supabase Cron, using a secret stored outside the repository in the Authorization Bearer header. The default idle service does not run a permanent worker. Without this trigger, reminders, background scans and delayed recovery will not advance. This schedule is **not installed**. Measure actual credit use and adjust before release.
-- Optional Gemini classification uses GEMINI_API_KEY and GEMINI_MODEL=gemini-3.1-flash-lite. The blank model setting leaves it disabled. Verify the project's free tier before activation. The model can only suggest the next question from a reduced vocabulary. No model can directly issue an action. No generated text is relayed to a customer.
 - Keep web hosting, database, scheduled requests and model calls inside the approved free allowances. Verify quotas and uptime through 31 January. No availability guarantee has been established.
 
 ## Further reading

@@ -27,7 +27,22 @@ The sample was used during development. These numbers do not estimate hidden-set
 
 ## Remaining work before public release
 
-- Confirm free-tier access before enabling live Gemini interpretation and measure language quality, token usage, response times and failures. Extend natural-language coverage for ambiguous dates, more address variants and customer corrections.
+- Expand the initial Gemini checks below to measure language quality, token usage, response times and failures. Extend natural-language coverage for ambiguous dates, more address variants and customer corrections.
 - Configure production operator access, Vercel and Railway origins, scheduled job invocations, quotas, monitoring and rotating or expiring invitation and evaluation credentials. Current private chat capabilities have no expiry. No live scheduler or deployment is configured.
 - Load-test the encrypted document approach. Large-case polling can be expensive. Move aggregate metrics to dedicated database projections before a larger pilot. Current counts cover all pilot cases including synthetic ones and can count repeat AWBs.
 - Test actual concurrent HTTP workers, active feed churn, long outages, anonymous role denial and production sign-in. Verify access independently after deployment. Review PII retention, stage an incident drill and complete human language review. No operational uptime or actual RTO reduction has been measured.
+
+## 21 December 2026 | Gemini follow-up
+
+The project owner confirmed Free tier with no billing account linked. Enabled gemini-3.1-flash-lite locally and verified the four persisted synthetic conversations against live TMS state. Each began with an ambiguous turn that local rules alone would redirect. The model saw a filtered keyword list. The agent selected a localized question and handled subsequent corrections and actions locally. No actual customer was contacted.
+
+| Language | Observed initial routing | Verified outcome |
+|---|---|---|
+| English | Asked for a new time | Changed morning to evening before confirmation. One verified scheduling action. |
+| Hindi | Requested corrected address | Rejected a five-digit pincode. Confirmed a corrected address and matched remote fields. |
+| Hinglish | Asked for a new time | Changed morning to evening before confirmation. One verified scheduling action. |
+| Tamil | Routed to the desk | One handoff reply. No automated follow-up or shipment action. TMS still reported NDR. |
+
+English and Hinglish incorporated sample customer turns from the private archive. Lead-ins and other details were constructed for these checks. The English model request returned HTTP 200 in 1.75 seconds with 56 input and 11 output tokens. The original test process output became unavailable during the run. The other cases were verified from encrypted persisted events, selected responses, action records and fresh TMS reads. Complete token totals and a billing statement were not available. The expected Gemini charge under the confirmed free tier is zero. Four examples cannot establish accuracy on future conversations.
+
+The offline suite was expanded to 21 tests. On the same 300-row development replay the checked outcomes, fields and policy checks passed for 94/94 English, 69/69 Hindi, 88/88 Hinglish and 49/49 Tamil. That replay used no model calls.
