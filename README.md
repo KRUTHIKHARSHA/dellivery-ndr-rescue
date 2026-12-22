@@ -2,7 +2,7 @@
 
 A working sandbox pilot for the India AI Open FDE Build round. A FastAPI application serves a mobile delivery chat and an operations console. PostgreSQL stores encrypted conversations through the Supabase Data API. Only the fixed Dellivery sandbox receives shipment actions.
 
-**Status** · Local build. External deployment, production sign-in testing and competition submission are pending. No real WhatsApp, voice calls, payment collection or confirmed physical delivery tracking.
+**Status** · [Local release checks passed](docs/preflight.md). External deployment, production sign-in testing and competition submission are pending. No real WhatsApp, voice calls, payment collection or confirmed physical delivery tracking.
 
 ## Run locally
 
@@ -49,10 +49,21 @@ Set ENABLE_EVAL_API=true on the backend under test and restart. Production must 
 
 Both chat surfaces call the same service. Judge case IDs are unguessable capabilities. Judge cases are filtered out of the pilot desk. Do not log bodies, headers or complete request paths. No additional official tool names appeared in the supplied specification.
 
+## Local jobs and access
+
+Run `python -m app.jobs --once` for a single cycle or `python -m app.jobs` in a second terminal for a cycle every minute after the previous cycle completes. Both require development mode and use the configured sandbox and Supabase. They can open new cases, publish reminders, hand off cases and reconcile pending actions. Stop with Ctrl+C. Use `python -m unittest tests.test_preflight.JobsTest` for an entirely offline rehearsal. No scheduled worker starts with the web app.
+
+Customer view issues a signed invitation valid for up to 24 hours. Replace expired links from the desk. Older links issued before the expiry change are invalid. Keep these links private.
+
+Operators can read `GET /api/diagnostics` for request, model and action counts, recent p95 response timings and the last job result in that web process. Counters reset on restart. A standalone local job process has separate counters. The local model budget is per process. Run one web process for the pilot.
+
+The wildcard policy in `app/brands.json` covers all four languages. The fictional Paper Moon profile uses a warm greeting and sends payment changes to the desk. Cedar Studio allows only address and reattempt operations and hands Tamil requests to the desk. STOP always takes priority. The isolated browser demo uses sample data only.
+
 ## Testing
 
 ```powershell
 python -m unittest discover -v
+python -m tests.local_load
 python -m evals.replay
 node --check frontend/desk.js
 python -m tests.browser_smoke --offline
@@ -77,7 +88,7 @@ Run `python -m tests.live_gemini` only with an unbilled project. This creates fo
 
 ## Deployment plan
 
-- Railway runs the Procfile command with one web service and APP_ENV=production. Only HTTPS is appropriate externally. Configure the server secrets in Railway. Set FRONTEND_URL to the exact Vercel origin. GET /health is liveness and GET /ready checks database reachability.
+- Railway runs the Procfile command with one web service and APP_ENV=production. Only HTTPS is appropriate externally. Configure the server secrets in Railway. Set FRONTEND_URL to the exact HTTPS Vercel origin. Production startup requires ADMIN_EMAIL, an HTTPS Supabase URL, distinct public and service keys, TMS_API_KEY, ENCRYPTION_KEY and at least 32 characters each for SECRET_KEY and CRON_SECRET. GET /health is liveness and GET /ready checks database reachability.
 - Vercel serves only the frontend directory. Set the public HTTPS backend origin in frontend/config.js. Only the Supabase URL and publishable key are returned by /api/config. Operator sign-in uses Supabase Auth with a verified email matching ADMIN_EMAIL on the backend. Create a dedicated test operator privately. The demo credentials only select sample data. The connected desk keeps the operator access token in session storage for the current tab. Sign out clears it. Set ENABLE_SANDBOX_TOOLS=true only if synthetic case creation should be available to the signed-in operator.
 - Schedule authenticated POST /api/jobs about once per minute with Supabase Cron, using a secret stored outside the repository in the Authorization Bearer header. The default idle service does not run a permanent worker. Without this trigger, reminders, background scans and delayed recovery will not advance. This schedule is **not installed**. Measure actual credit use and adjust before release.
 - Keep web hosting, database, scheduled requests and model calls inside the approved free allowances. Verify quotas and uptime through 31 January. No availability guarantee has been established.

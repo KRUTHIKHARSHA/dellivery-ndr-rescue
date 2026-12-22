@@ -9,6 +9,8 @@ from typing import Literal
 import httpx
 from pydantic import BaseModel, ConfigDict
 
+from .monitor import Monitor
+
 # This list deliberately excludes digits, names, identifiers and location tokens.
 SAFE = {
     "parcel",
@@ -144,6 +146,7 @@ class Interpreter:
     """One shared instance per web process. No paid fallback, tools or retries."""
 
     def __init__(self, config, client):
+        self.monitor = Monitor()
         self.model = config.get("GEMINI_MODEL")
         self.key = config.get("GEMINI_API_KEY")
         self.enabled = bool(
@@ -170,7 +173,10 @@ class Interpreter:
 
     def __call__(self, text):
         tokens = safe_tokens(text)
-        if not self.enabled or len(tokens) < 2 or not self.reserve():
+        if not self.enabled or len(tokens) < 2:
+            return None
+        if not self.reserve():
+            self.monitor.count("model_throttled")
             return None
         prompt = (
             "Classify these privacy-filtered delivery keywords in English, Hindi, "
@@ -179,6 +185,9 @@ class Interpreter:
             "asking to speak to staff. Otherwise use unknown. Keywords: "
             + " ".join(tokens)
         )
+        started = monotonic()
+        success = False
+        usage = None
         try:
             r = self.client.post(
                 "https://generativelanguage.googleapis.com/v1beta/models/"
@@ -215,8 +224,16 @@ class Interpreter:
                 with self.lock:
                     self.pause_until = monotonic() + 900
             if r.is_success:
-                content = r.json()["candidates"][0]["content"]["parts"][0]["text"]
-                return Hint.model_validate_json(content).intent
+                data = r.json()
+                if not isinstance(data, dict):
+                    return None
+                usage = data.get("usageMetadata")
+                content = data["candidates"][0]["content"]["parts"][0]["text"]
+                hint = Hint.model_validate_json(content).intent
+                success = True
+                return hint
         except (httpx.HTTPError, ValueError, KeyError, IndexError, TypeError):
             return None
+        finally:
+            self.monitor.record("model", started, success, usage)
         return None

@@ -3,5 +3,13 @@
     "actions": ["reattempt", "address", "payment-mode", "rto"],
     "languages": ["en", "hi", "hinglish", "ta"],
     "tone": "neutral"
+  },
+  "Paper Moon": {
+    "tone": "warm",
+    "actions": ["reattempt", "address", "rto"]
+  },
+  "Cedar Studio": {
+    "languages": ["en", "hi", "hinglish"],
+    "actions": ["reattempt", "address"]
   }
 }

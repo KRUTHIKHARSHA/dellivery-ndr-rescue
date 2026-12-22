@@ -2,19 +2,22 @@ import hmac
 import logging
 import os
 from pathlib import Path
+from time import monotonic
 from typing import Literal
 from uuid import UUID, uuid4
 
 import httpx
 from dotenv import dotenv_values
-from fastapi import Depends, FastAPI, Request
+from fastapi import Depends, FastAPI, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from pydantic import BaseModel, ConfigDict, Field
 
-from .feed import scan
+from .access import Admission, check_invite, invite
+from .agent import stop
 from .interpret import Interpreter
+from .jobs import run_jobs
 from .service import Rescue, replies
 from .store import Problem, Store
 
@@ -81,6 +84,30 @@ def create_app(config=None, rescue=None):
         if config is not None
         else {**dotenv_values(ROOT / ".env", interpolate=False), **os.environ}
     )
+    if not rescue and (
+        cfg.get("APP_ENV") != "development" or os.getenv("RAILWAY_ENVIRONMENT")
+    ):
+        required = (
+            "TMS_API_KEY",
+            "SUPABASE_SERVICE_ROLE_KEY",
+            "SUPABASE_URL",
+            "SUPABASE_ANON_KEY",
+            "ADMIN_EMAIL",
+            "ENCRYPTION_KEY",
+            "SECRET_KEY",
+            "CRON_SECRET",
+            "FRONTEND_URL",
+        )
+        if (
+            any(not (cfg.get(name) or "").strip() for name in required)
+            or not cfg["FRONTEND_URL"].startswith("https://")
+            or not cfg["SUPABASE_URL"].startswith("https://")
+            or cfg["SUPABASE_ANON_KEY"] == cfg["SUPABASE_SERVICE_ROLE_KEY"]
+            or len(cfg["SECRET_KEY"]) < 32
+            or len(cfg["CRON_SECRET"]) < 32
+        ):
+            raise RuntimeError("Incomplete production configuration")
+    admission = Admission()
     web = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
     client = httpx.Client(timeout=httpx.Timeout(7, connect=4))
     service = rescue or Rescue(Store(cfg), client, cfg, Interpreter(cfg, client))
@@ -91,8 +118,14 @@ def create_app(config=None, rescue=None):
     web.add_middleware(
         CORSMiddleware,
         allow_origins=[frontend],
+        expose_headers=["X-Has-More", "ETag"],
         allow_methods=["GET", "POST"],
-        allow_headers=["Content-Type", "Authorization", "X-Message-ID"],
+        allow_headers=[
+            "Content-Type",
+            "Authorization",
+            "X-Message-ID",
+            "If-None-Match",
+        ],
     )
 
     @web.exception_handler(Problem)
@@ -105,11 +138,15 @@ def create_app(config=None, rescue=None):
 
     @web.middleware("http")
     async def protect(request, call_next):
+        started = monotonic()
         try:
             response = await call_next(request)
         except Exception as exc:
             logging.getLogger("rescue").error("request failed (%s)", type(exc).__name__)
-            return JSONResponse({"error": "temporarily_unavailable"}, status_code=503)
+            response = JSONResponse(
+                {"error": "temporarily_unavailable"}, status_code=503
+            )
+        service.monitor.record("http", started, response.status_code < 400)
         response.headers.update(
             {
                 "Cache-Control": "no-store",
@@ -143,10 +180,16 @@ def create_app(config=None, rescue=None):
         )
         if (
             not result.is_success
+            or result.json().get("is_anonymous")
+            or result.json().get("role") != "authenticated"
             or result.json().get("email") != cfg["ADMIN_EMAIL"]
             or not result.json().get("email_confirmed_at")
         ):
             raise Problem(403, "access_denied")
+
+    @web.get("/api/diagnostics", dependencies=[Depends(operator)])
+    def diagnostics():
+        return service.monitor.snapshot()
 
     @web.get("/health")
     def health():
@@ -171,12 +214,15 @@ def create_app(config=None, rescue=None):
     if cfg.get("ENABLE_EVAL_API", "").lower() == "true":
 
         @web.post("/api/eval/conversations")
-        def begin(body: Start):
+        def begin(body: Start, r: Request):
+            admission.allow(("start", r.client.host if r.client else ""), 120)
             c = service.start(body.awb, body.tms_api_key, "eval")
             return {"conversation_id": c["id"], "messages": replies(c, 0)[:1]}
 
         @web.post("/api/eval/conversations/{id}/messages")
         def advance(id: UUID, body: Message):
+            if not stop(body.text):
+                admission.allow(("eval", id), 60)
             return {"messages": service.message(id, body.text, "eval")}
 
     @web.post("/api/jobs")
@@ -186,12 +232,23 @@ def create_app(config=None, rescue=None):
             r.headers.get("authorization", ""), "Bearer " + secret
         ):
             raise Problem(403, "access_denied")
-        service.tick()
-        return {"started": scan(service)}
+        return run_jobs(service)
 
     @web.get("/api/desk", dependencies=[Depends(operator)])
-    def queue(offset: int = 0):
-        rows = store.queue(service.api(service.pilot).tenant, max(0, offset), 100)
+    def queue(response: Response, request: Request, offset: int = 0):
+        tenant = service.api(service.pilot).tenant
+        offset = max(0, offset)
+        tag = request.headers.get("if-none-match")
+        if (
+            tag
+            and isinstance(store, Store)
+            and tag == store.queue_version(tenant, offset, 100)
+        ):
+            return Response(status_code=304, headers={"ETag": tag})
+        rows = store.queue(tenant, offset, 100)
+        if isinstance(store, Store):
+            response.headers["ETag"] = store.page_tag(tenant, offset, rows)
+        response.headers["X-Has-More"] = "1" if len(rows) == 100 else "0"
         return [
             {
                 k: c[k]
@@ -252,7 +309,7 @@ def create_app(config=None, rescue=None):
         return (
             public(c, True)
             | {"blocked": store.blocked(c)}
-            | {"invite": store.digest("chat", str(id))}
+            | {"invite": invite(store, id)}
         )
 
     @web.post("/api/desk/{id}", dependencies=[Depends(operator)])
@@ -261,11 +318,7 @@ def create_app(config=None, rescue=None):
         return {"ok": True}
 
     def chat(id: UUID, r: Request):
-        if not hmac.compare_digest(
-            "Bearer " + store.digest("chat", str(id)),
-            r.headers.get("authorization", ""),
-        ):
-            raise Problem(403, "invalid_invite")
+        check_invite(store, id, r.headers.get("authorization", ""))
 
     @web.get("/api/chat/{id}", dependencies=[Depends(chat)])
     def transcript(id: UUID):
@@ -274,6 +327,8 @@ def create_app(config=None, rescue=None):
 
     @web.post("/api/chat/{id}", dependencies=[Depends(chat)])
     def respond(id: UUID, body: Message, r: Request):
+        if not stop(body.text):
+            admission.allow(("customer", id), 60)
         token = r.headers.get("x-message-id", "")[:64]
         return {"messages": service.message(id, body.text, "pilot", token)}
 

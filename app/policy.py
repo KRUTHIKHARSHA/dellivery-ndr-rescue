@@ -25,9 +25,11 @@ def rules():
     raw = json.loads(
         (Path(__file__).with_name("brands.json")).read_text(encoding="utf8")
     )
-    return {brand: Brand.model_validate(config) for brand, config in raw.items()}
+    return {
+        brand.casefold(): Brand.model_validate(config) for brand, config in raw.items()
+    }
 
 
 def policy(brand):
     policies = rules()
-    return policies.get(brand, policies["*"])
+    return policies.get(" ".join(brand.casefold().split()), policies["*"])

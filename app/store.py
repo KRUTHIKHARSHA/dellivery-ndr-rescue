@@ -71,7 +71,9 @@ class Store:
         )
         if not rows:
             return None
-        row = rows[0]
+        return self.decode(rows[0])
+
+    def decode(self, row):
         doc = json.loads(self.cipher.decrypt(row["envelope"].encode()))
         if (doc["id"], doc["tenant"], doc["rev"]) != (
             row["id"],
@@ -114,20 +116,43 @@ class Store:
             raise Conflict()
         doc["rev"] += 1
 
+    def queue_version(self, tenant, offset, limit):
+        rows = self.request(
+            "GET",
+            "ndr_cases",
+            {
+                "tenant": "eq." + tenant,
+                "select": "id,rev",
+                "order": "modified_at.desc,id",
+                "offset": offset,
+                "limit": limit,
+            },
+        )
+        return self.page_tag(tenant, offset, rows)
+
+    def page_tag(self, tenant, offset, rows):
+        # Include all revisions in order, even when scope filtering hides a row.
+        return (
+            '"'
+            + self.digest(
+                "queue-v1", tenant, offset, [(r["id"], r["rev"]) for r in rows]
+            )
+            + '"'
+        )
+
     def queue(self, tenant, offset=0, limit=50):
         rows = self.request(
             "GET",
             "ndr_cases",
             {
                 "tenant": "eq." + tenant,
+                "select": "id,tenant,rev,envelope",
                 "order": "modified_at.desc,id",
                 "offset": offset,
                 "limit": limit,
             },
         )
-        return [
-            json.loads(self.cipher.decrypt(row["envelope"].encode())) for row in rows
-        ]
+        return [self.decode(row) for row in rows]
 
     def due(self, limit=10):
         return self.request(

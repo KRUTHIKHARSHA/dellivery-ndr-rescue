@@ -47,3 +47,7 @@ Codex ran 21 unit tests, expanded the offline browser checks to cover combined f
 Codex drew five fictional merchant marks as SVG symbols and added brand matching, fallback initials, loading skeletons and retry controls. The demo artwork is scoped to the sample desk. No customer photographs or remote logo service were used.
 
 Codex ran 21 unit tests and the offline Edge smoke test. Local browser checks simulated slow responses, failed loading, recovery, switching shipments out of order, reduced motion and background refresh. A one-pixel overflow and a customer link that did not switch views in the same tab were found, fixed and retested. Screens were checked at widths from 320 to 1920 pixels. No external deployment or connected shipment update occurred.
+
+## 22 December 2026 | Pre-deployment checks
+
+Codex implemented dialogue corrections, named fictional merchant rules, time-limited customer access, operator checks, request limits, conditional queue refresh, aggregate diagnostics and an opt-in local scheduler. Codex generated 104 regression sequences and exercised local HTTP, browser, restart and concurrency scenarios. The [release record](preflight.md) distinguishes simulated results from synthetic live TMS, Supabase and Gemini checks. Four live keyword classification requests consumed 275 reported tokens. No real customer was contacted and no public deployment was made.

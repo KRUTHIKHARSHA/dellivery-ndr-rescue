@@ -131,6 +131,12 @@ COPY = {
         "Parcel ke liye abhi bhi help chahiye?",
         "பார்சலுக்கு இன்னும் உதவி வேண்டுமா?",
     ],
+    "payment_dispute": [
+        "I’ve asked the desk to check your payment. Please don’t pay again while they review it.",
+        "मैंने टीम से भुगतान जाँचने को कहा है। जाँच पूरी होने तक दोबारा भुगतान न करें।",
+        "Maine team se payment check karne ko kaha hai. Tab tak dobara pay mat kijiye.",
+        "பணம் செலுத்தியதைச் சரிபார்க்கக் குழுவிடம் கேட்டுள்ளேன். அதுவரை மீண்டும் பணம் செலுத்த வேண்டாம்.",
+    ],
     "desk": [
         "I’ve asked the operations desk to review this.",
         "टीम से जाँच करने के लिए कहा गया है।",

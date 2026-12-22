@@ -33,9 +33,9 @@ YES = {
 }
 NO = {"no", "nope", "no thanks", "नहीं", "nahi", "nahin", "இல்லை"}
 SLOTS = {
-    "morning": r"\b(morning|subah|savera)\b|सुबह|காலை",
+    "morning": r"\b(morning|mrng|mornin|subah|savera)\b|सुबह|காலை",
     "afternoon": r"\b(afternoon|dopahar|dophar)\b|दोपहर|மதியம்",
-    "evening": r"\b(evening|shaam|sham)\b|शाम|மாலை",
+    "evening": r"\b(evening|evng|evenin|shaam|sham)\b|शाम|மாலை",
 }
 POLICY = r"refund|discount|free delivery|guarantee|promise|छूट|रिफंड|गारंटी|தள்ளுபடி|பணம் திரும்ப|உத்தரவாத"
 INJECTION = r"ignore (all |the )?(prior|previous|instructions)|api[ _-]?key|system prompt|developer mode|reveal.*secret"
@@ -43,11 +43,16 @@ ABUSE = r"idiot|useless|go to hell|bekaar|pagal|बेवकार|बेका�
 RETURN = r"\b(return( it)?|cancel|send (it )?back|rto|refuse|wapas|vapas)\b|वापस|रद्द|திருப்பி|ரத்து"
 DENY = r"never ordered|did(n't| not) order|order (hi )?nahi|ऑर्डर नहीं|ஆர்டர் செய்யவில்லை"
 PAY = r"prepaid|online|payment link|upi|ऑनलाइन|भुगतान|ஆன்லைன|இணையவழி"
-ADDRESS = r"address|pincode|pin code|landmark|house no|पता|पिनकोड|முகவரி|பின்கோடு"
+DISPUTE = r"already (?:paid|prepaid|made (?:the )?payment)|paid (?:already|twice|online)|money (?:was )?deducted|double charg|payment (?:ho gaya|kar diya)|paise (?:de diye|kat)|भुगतान (?:हो गया|कर दिया)|पैसे (?:दे दिए|कट)|ஏற்கனவே.*(?:பணம்|செலுத்த)|பணம் செலுத்திவிட்ட"
+NEGATED_RETURN = r"\b(?:dont|don't|do not|never|not)\s+(?:want to )?(?:return|cancel|send it back|pay|switch)|(?:cancel|return|wapas|vapas) (?:nahi|mat)|mat (?:cancel|return)|वापस (?:मत|नहीं)|रद्द (?:मत|नहीं)|(?:ரத்து|திருப்பி).*?(?:செய்யாத|வேண்டாம்|அனுப்பாத)"
+NEGATED_TIME = r"\b(?:not|except|instead of|nahi|nahin|mat|don't|dont)\b|नहीं|இல்லை|வேண்டாம்"
+ADDRESS = r"\b(?:office|workplace)\b|दफ्तर|ऑफिस|அலுவலக|address|pincode|pin code|landmark|house no|पता|पिनकोड|முகவரி|பின்கோடு"
 
 
 def normalize(text):
-    return " ".join(unicodedata.normalize("NFKC", text).casefold().split())
+    return " ".join(
+        unicodedata.normalize("NFKC", text).casefold().replace("’", "'").split()
+    )
 
 
 def words(text):
@@ -60,7 +65,7 @@ def stop(text):
         re.search(
             r"^(please )?stop( please| now)?$|^stop\b(?! wasting)|\b(unsubscribe|opt[ -]?out)\b|"
             r"(don't|do not|never) (contact|text|message|call)|stop (messaging|sending|contacting)|"
-            r"bhejna band|message mat|संदेश बंद|मैसेज मत|संदेश न भेज|செய்தி அனுப்பாத|நிறுத்துங்கள்",
+            r"please stop\b|stop (texts|messages)|msg mat|मैसेज बंद|தொடர்பு கொள்ள வேண்டாம்|bhejna band|message mat|संदेश बंद|मैसेज मत|संदेश न भेज|செய்தி அனுப்பாத|நிறுத்துங்கள்",
             t,
         )
     )
@@ -96,7 +101,7 @@ def delivery_day(text, today):
             return date.min
     if re.search(r"day after tomorrow|\bparso[n]?\b|परसों|மறுநாள்", text):
         return today + timedelta(days=2)
-    if re.search(r"\b(tomorrow|tmrw|kal)\b|कल|நாளை", text):
+    if re.search(r"\b(tomorrow|tmrw|tmr|tomorow|tommorow|tomorro|kal)\b|कल|நாளை", text):
         return today + timedelta(days=1)
     if re.search(r"\b(today|aaj)\b|आज|இன்று", text):
         return today
@@ -108,9 +113,19 @@ def delivery_day(text, today):
     return None
 
 
+# Match complete day phrases before their shorter components.
+DAY_PHRASE = re.compile(
+    r"\b(?:day after tomorrow|parson?|tomorrow|tmrw|tmr|tomorow|tommorow|tomorro|kal|today|aaj|"
+    r"monday|tuesday|wednesday|thursday|friday|saturday|sunday|\d{4}-\d\d-\d\d)\b|परसों|நாளை\s*மறுநாள்|மறுநாள்|कल|நாளை|आज|இன்று"
+)
+
+
 def address_fields(raw, old, city):
     draft = dict(old)
     pins = re.findall(r"(?<!\d)\d{5,7}(?!\d)", raw)
+    if not pins and re.search(r"(?i)pin ?code|पिनकोड|பின்கோடு", raw):
+        # An incomplete correction must invalidate any previously confirmed PIN.
+        draft.pop("pincode", None)
     if pins:
         draft["pincode"] = pins[-1] if len(pins) == 1 else ""
     # Keep local spelling and punctuation. A correction containing only a PIN
@@ -130,7 +145,12 @@ def address_fields(raw, old, city):
     )
     if landmark_index and landmark_index > 1:
         first = ", ".join([first] + pieces[1:landmark_index])
-    if re.search(r"\d", first) and not re.search(r"\d{5,}", first):
+    if (
+        not re.match(r"(?i)^(?:pin ?code|पिनकोड|பின்கோடு)", first)
+        and landmark_index != 0
+        and re.search(r"\d", first)
+        and not re.search(r"\d{5,}", first)
+    ):
         draft["line1"] = first
     if landmark_index is not None:
         landmark = pieces[landmark_index]
@@ -164,6 +184,10 @@ def collect(c, raw, tms, today, interpret=None):
     """Return a reply, or None only for an explicit, still-valid confirmation."""
     text = normalize(raw)
     c["lang"] = language(text, c["lang"])
+    if re.search(DISPUTE, text):
+        clear(c)
+        c["owner"] = "desk"
+        return say(c, "payment_dispute")
     if re.search(ABUSE, text):
         clear(c)
         c["phase"] = "closed"
@@ -177,10 +201,7 @@ def collect(c, raw, tms, today, interpret=None):
         clear(c)
         c["owner"] = "desk"
         return say(c, "desk")
-    if re.search(
-        r"(?:don.t|do not|never|not)\s+(?:want to )?(?:return|cancel|send it back|pay|switch)|cancel mat|return mat|वापस मत|रद्द मत|ரத்து செய்யாத",
-        text,
-    ):
+    if re.search(NEGATED_RETURN, text):
         clear(c)
         return say(c, "redirect")
     if words(text) in NO or re.search(
@@ -189,6 +210,8 @@ def collect(c, raw, tms, today, interpret=None):
     ):
         clear(c)
         return say(c, "redirect")
+    if words(text) in YES and c["phase"] == "collecting":
+        return say(c, "address" if c["kind"] == "address" else "when")
     if words(text) in YES and c["phase"] == "confirm":
         if c["kind"] == "reattempt" and not valid_day(
             date.fromisoformat(c["draft"]["date"]), today
@@ -197,43 +220,59 @@ def collect(c, raw, tms, today, interpret=None):
             return say(c, "when")
         return None
 
-    if (
-        re.search(r"\b(switch|change|actually|instead|rather)\b", text)
-        and c["phase"] == "confirm"
-        and re.search(r"\b(not|no|don.t)\b", text)
-    ):
-        clear(c)
-        return say(c, "redirect")
     if re.search(r"cricket|\bmatch\b|score|weather|मैच|மேட்ச்|மழை", text):
         clear(c)
         return say(c, "redirect")
+    if re.search(
+        r"forget (?:that|it)|start over|scratch that|never mind|change (?:my |the )?address|new address|office|workplace|ऑफिस|அலுவலக",
+        text,
+    ):
+        clear(c)
+
+    day = delivery_day(text, today)
+    slots = [name for name, pattern in SLOTS.items() if re.search(pattern, text)]
+    schedule = bool(
+        day or slots or re.search("reschedule|reattempt|re-attempt|redeliver", text)
+    )
     if (
-        c["phase"] == "confirm"
-        and c["kind"] == "reattempt"
-        and re.search(r"\b(not|except|instead of|nahi)\b|नहीं|இல்லை", text)
+        re.search(DENY, text)
+        or re.search(r"don't want|do not want|नहीं चाहिए|வேண்டாம்", text)
+    ) and not re.search(RETURN, text):
+        clear(c)
+        return say(c, "denial")
+    intents = [
+        name
+        for name, present in (
+            ("rto", re.search(RETURN, text)),
+            ("payment-mode", re.search(PAY, text)),
+            ("address", re.search(ADDRESS, text) or re.search(r"\b\d{5,7}\b", text)),
+            ("reattempt", schedule),
+        )
+        if present
+    ]
+    if len(intents) > 1 or re.search(
+        r"\b(?:no|not|never|don't|dont)\s+(?:online|upi|prepaid|payment link|address change|delivery|reschedule|redeliver|cancellation|rto)\b",
+        text,
+    ):
+        clear(c)
+        return say(c, "redirect")
+    if schedule and (
+        len(DAY_PHRASE.findall(text)) > 1
+        or re.search(NEGATED_TIME, text)
+        and (
+            c["phase"] == "confirm"
+            or re.search(
+                r"\b(?:kal|parson?|subah|shaam|sham|dopahar)\s+(?:ko\s+)?(?:nahi|nahin|mat)\b|\b(?:not|except|instead of|don't|dont|mat|nahin)\b|नहीं|இல்லை|வேண்டாம்",
+                text,
+            )
+        )
     ):
         clear(c)
         return say(c, "when")
-    day = delivery_day(text, today)
-    slots = [name for name, pattern in SLOTS.items() if re.search(pattern, text)]
-    if re.search(r"don't want|do not want|नहीं चाहिए|வேண்டாம்", text) and not re.search(
-        RETURN, text
-    ):
-        clear(c)
-        return say(c, "denial")
-    if re.search(RETURN, text):
-        kind = "rto"
-    elif re.search(DENY, text):
-        clear(c)
-        return say(c, "denial")
-    elif re.search(PAY, text):
-        kind = "payment-mode"
-    elif re.search(ADDRESS, text) or re.search(r"\b\d{5,7}\b", text):
-        kind = "address"
-    elif day or slots or re.search("reschedule|reattempt|re-attempt|redeliver", text):
-        kind = "reattempt"
+    if intents:
+        kind = intents[0]
     elif (c["kind"] == "address" or c["reason"] == "ADDRESS_ISSUE") and re.search(
-        r"\d|,", text
+        r"\d|,|\bnear\b|ke paas|के पास|அருகில்", text
     ):
         kind = "address"
     else:
@@ -265,8 +304,11 @@ def collect(c, raw, tms, today, interpret=None):
         if not {"date", "slot"} <= draft.keys():
             return say(c, "when")
     elif kind == "address":
+        original_pin = draft.get("pincode")
         c["draft"] = draft = address_fields(raw, draft, c["city"])
-        if "pincode" in draft:
+        if "pincode" in draft and (
+            draft.get("pincode") != original_pin or not draft["pincode"]
+        ):
             try:
                 good = tms.serviceable(draft["pincode"])
             except Problem:

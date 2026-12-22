@@ -6,6 +6,7 @@ from uuid import uuid4
 
 from . import agent
 from .copybook import LANGS, opening, say
+from .monitor import Monitor
 from .policy import policy
 from .store import Conflict, Problem, now
 from .tms import TMS, matches
@@ -43,6 +44,7 @@ class Rescue:
             settings,
             interpret,
         )
+        self.monitor = getattr(interpret, "monitor", None) or Monitor()
         self.pilot = settings["TMS_API_KEY"]
 
     def api(self, key):
@@ -322,6 +324,7 @@ class Rescue:
                     event(c, "handoff")
             try:
                 self.store.save(c)
+                self.monitor.count(a["kind"] + "_" + entry["status"])
                 return replies(c, start)
             except Conflict:
                 continue
@@ -353,6 +356,7 @@ class Rescue:
         self.store.save(c)
 
     def tick(self):
+        failure = None
         for item in self.store.due():
             try:
                 c = self.get(item["id"])
@@ -380,3 +384,7 @@ class Rescue:
                     self.store.save(c)
             except Conflict:
                 continue
+            except Problem as err:
+                failure = err
+        if failure:
+            raise failure

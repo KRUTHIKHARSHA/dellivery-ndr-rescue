@@ -1,0 +1,51 @@
+# Local release check · 22 December 2026
+
+**Decision** — Local pilot verified. Public launch remains on hold. The web preview is bound to loopback. No external deployment, public repository, recurring cron or paid service was created.
+
+## Verification record
+
+| Check | Result | Boundary |
+| --- | --- | --- |
+| Clean installation | Installed requirements-dev.txt in a fresh environment. pip check passed. 34 tests passed. | The clean installation emitted a Starlette TestClient deprecation warning for httpx. Revisit before the next dependency upgrade. |
+| Original development replay | 300 of 300 checked rows passed, covering 130 distinct turn sequences. English 94, Hindi 69, Hinglish 88 and Tamil 49. | Fixed Monday clock, local model disabled and simulated serviceability. STOP is scored by immediate silence and suppression. |
+| New synthetic regression matrix | 104 unique sequences passed, 26 scenarios per locale. | Included in the 34 tests as parameterized subtests. The same intent families run in four locales. This is developer-authored regression coverage. Hidden accuracy and native-language fluency remain unknown. |
+| Web evaluation | Start and message response shapes, wrong scope, hidden credentials, throttling, concurrent confirmation and STOP at quota passed. | Local HTTP tests with test dependencies plus a real sandbox lost-response check. |
+| TMS action checks | Verified remote scheduling, address correction, pending prepaid link, return and opt-out. | Synthetic sandbox records only. Address and opt-out initially reported a transient error. Supabase read-back found no saved cases for those attempts. Both passed on fresh synthetic retries. |
+| Lost acknowledgement | Discarded a successful booking response and submitted confirmation twice. One POST, one booking event. Read-back and application restart showed the scheduled state. | The server cannot prove which writer caused an identical pre-existing remote state. |
+| Background jobs | 31 simulated one-minute cycles, restart and four overlapping job calls produced one opening, one reminder and one handoff. A failed feed scan resumed after its lease. Delayed reconciliation completed without a second booking POST. | Frozen clock and local storage fixture. No live recurring scheduler installed. |
+| Access and privacy | Anonymous read attempts returned 401 and permission denied on all four private tables. Verified expired and cross-case links, simulated wrong roles, unconfirmed emails and diagnostic redaction. | Live anonymous checks requested zero rows. Positive production login still requires a verified operator account. |
+| Browser | Edge passed desktop sign-in separation, isolated demo, shipment queue, filters, activity view, mobile customer confirmation, takeover and operator response. | Local server and synthetic cases. |
+| Refresh | Health, readiness, assets, operator diagnostics and the connected queue returned 200. Conditional queue refresh returned 304. | Each unchanged page still needs a small database read for IDs and revisions. |
+| Loopback load | 12 threads, 120 health requests, 40 repeated confirmations, one action, 109 ms median and 156 ms p95 across the mixed requests. | One Uvicorn process with in-memory dependencies. Hosted latency and sustained throughput are unmeasured. |
+| Static checks | Ruff E9, F and I, JavaScript syntax in module mode and Git whitespace checks passed. | No third-party penetration test or independent compliance review. |
+
+### Four live Gemini requests
+
+The owner confirmed an unbilled Free tier project. Each scenario used a single privacy-filtered model hint. Rules handled fields, corrections, consent and the final TMS action. Times cover the model request only.
+
+| Language | Seconds | Input | Output | Confirmed result |
+| --- | ---: | ---: | ---: | --- |
+| English | 1.08 | 56 | 11 | Corrected time, verified evening booking |
+| Hindi | 0.75 | 60 | 11 | Invalid PIN rejected, corrected address verified |
+| Hinglish | 1.39 | 56 | 11 | Corrected time, verified evening booking |
+| Tamil | 1.17 | 58 | 12 | Desk takeover with no shipment action |
+
+The four HTTP 200 responses reported 230 input and 45 output tokens, 275 total. At the confirmed free-tier rate the estimated Gemini charge for these four tests is ₹0, or ₹0 per verified booking across the two bookings. This excludes hosting, database, messaging and support costs. No billing statement was inspected. Booking, payment-link creation and physical delivery are different outcomes.
+
+### Issues found during verification
+
+- An early ambiguity check misread house numbers and a Tamil phrase for the day after tomorrow. That version passed 251 of 300 replay rows. After tightening the checks the same suite passed all 300. The replay has informed development.
+- An incomplete PIN correction could leave a previous PIN available. The draft now drops it and keeps the other fields. An early yes asks for missing details.
+- Scope filtering can hide rows in a full page. The API now reports whether the underlying page is full, so the desk continues past hidden evaluation rows.
+- Chat links previously lasted indefinitely. Older links must be replaced from Customer view. A new link lasts between 23 hours 55 minutes and 24 hours. Anyone with that link can use it during its lifetime.
+
+## Before public launch
+
+1. Set a dedicated verified Supabase operator and matching ADMIN_EMAIL privately. Confirm the operator can sign in and an unrelated account is denied on the intended origins. Demo credentials stay isolated.
+2. Check current free allowances, billing controls, sleep behavior and required availability. Configure production secrets, HTTPS origins and the frontend API address privately. Never copy the local development bypass or migration database URL to a public client.
+3. After deployment approval, use one web process and one authenticated schedule. Verify repeated job execution with synthetic cases. Test hosted readiness, CORS, mobile links, both evaluation routes, TMS quotas and access logs. Disable evaluation access after judging.
+4. Agree data retention and incident handling, review wording with native speakers and rehearse the walkthrough. Measure actual delivery outcomes separately. Revisit encrypted queue projections and shared admission counters before scaling beyond a single worker.
+
+## Walkthrough rehearsal
+
+Open the isolated demo to show the queue, date range, reason and timeline. Switch to a synthetic connected case. Show a corrected proposal, explicit confirmation and the single remote booking. Explain lost-response read-back, then demonstrate human takeover and STOP on a separate case. Show the four live language results, explain the limitations of the replay and distinguish a scheduled attempt from a successful delivery.

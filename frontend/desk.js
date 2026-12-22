@@ -82,19 +82,34 @@ function notify(message){
   clearTimeout(timer);
   timer=setTimeout(()=>$('#toast').hidden=true,4500);
 }
+// Keep only page summaries already visible in this tab. Never cache chat transcripts.
+const queuePages=new Map();
 async function api(path,body,mid){
   if(demo)return demoApi(path,body);
   const headers={};
+  const cached=queuePages.get(path);
+  if(cached) headers['If-None-Match']=cached.tag;
   if(auth) headers.Authorization='Bearer '+auth;
   if(mid) headers['X-Message-ID']=mid;
   if(body) headers['Content-Type']='application/json';
   const res=await fetch(window.RESCUE_API+'/api/'+path,{method:body?'POST':'GET',headers,body:body?JSON.stringify(body):undefined,cache:'no-store'});
+  if(res.status===304 && cached)return cached.rows;
   const data=await res.json();
   if(!res.ok){
     if(!customer && [401,403].includes(res.status) && ['access_denied','sign_in_required'].includes(data.error)){
       leaveDesk(true);
     }
+    if(customer && data.error==='invalid_invite'){
+      clearInterval(pollInterval);
+      lastView='';
+      $('#customer').replaceChildren();
+    }
     throw new Error(errors[data.error] || 'Request failed. Check access and try again.');
+  }
+  if(Array.isArray(data)){
+    data.hasMore=res.headers.get('X-Has-More')==='1';
+    const tag=res.headers.get('ETag');
+    if(path.startsWith('desk?offset=') && tag)queuePages.set(path,{tag,rows:data});
   }
   return data;
 }
@@ -751,7 +766,7 @@ async function refresh(){
     for(let offset=0; ;offset+=100){
       const page=await api('desk?offset='+offset);
       all.push(...page);
-      if(page.length<100)break;
+      if(!page.hasMore && page.length<100)break;
     }
     rows=[...new Map(all.map(c=>[c.id,c])).values()];
 
@@ -765,7 +780,7 @@ async function refresh(){
     $('#live').textContent='Offline';$('#live').className='';
     if(customer&&!lastView){
       $('#load-status').textContent='';
-      retryPanel($('#customer'),'Chat unavailable','Check your invite or try again later.',()=>{
+      retryPanel($('#customer'),'Chat unavailable','If the link has expired, ask the delivery desk for a fresh link.',()=>{
         casePlaceholder($('#customer'));
         refresh();
       });
