@@ -272,6 +272,8 @@ class WebTest(unittest.TestCase):
             self.assertEqual(page.headers["X-Has-More"], "1")
             headers = dict(self.auth, **{"If-None-Match": page.headers["ETag"]})
             self.assertEqual(web.request("GET", path, headers=headers).status_code, 304)
+            headers["If-None-Match"] = "W/" + page.headers["ETag"]
+            self.assertEqual(web.request("GET", path, headers=headers).status_code, 304)
             self.assertEqual(store.request.call_args.args[2]["select"], "id,rev")
             store.queue.assert_called_once()
             first["rev"] += 1

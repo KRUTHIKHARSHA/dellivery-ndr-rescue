@@ -240,7 +240,8 @@ def create_app(config=None, rescue=None):
     def queue(response: Response, request: Request, offset: int = 0):
         tenant = service.api(service.pilot).tenant
         offset = max(0, offset)
-        tag = request.headers.get("if-none-match")
+        # A compressing proxy can weaken the tag. GET uses weak comparison.
+        tag = request.headers.get("if-none-match", "").strip().removeprefix("W/")
         if (
             tag
             and isinstance(store, Store)
