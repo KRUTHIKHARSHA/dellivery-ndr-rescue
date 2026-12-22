@@ -830,9 +830,16 @@ async function init(){
     $('#newfields p').textContent='This sample stays in this tab. Refreshing resets the demo.';
     $('#guide p').textContent='These numbers reflect the sample cases in this tab. Filters only change the queue.';
     $('#metrics').setAttribute('aria-label','Demo metrics');
-  }else if(session==='local'&&!(await api('config')).local){
-    leaveDesk(true);
-    return;
+  }else{
+    const config=await api('config');
+    if(session==='local'&&!config.local){
+      leaveDesk(true);
+      return;
+    }
+    if(!config.sandboxTools){
+      $('#source').value='lookup';
+      $('#source').closest('label').hidden=true;
+    }
   }
   for(const [key,value] of Object.entries(reasons)){
     $('#newreason').add(new Option(value,key));
@@ -880,6 +887,7 @@ async function init(){
     const existing=$('#source').value==='lookup';
     $('#awbfield').hidden=!existing;$('#newfields').hidden=existing;$('#awb').required=existing;
   };
+  $('#source').onchange();
   $('#newcase').onsubmit=async e=>{
     e.preventDefault();const btn=e.submitter;btn.disabled=true;btn.setAttribute('aria-busy','true');
     $('#formerror').textContent='';

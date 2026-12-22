@@ -207,6 +207,8 @@ def create_app(config=None, rescue=None):
     def settings(r: Request):
         return {
             "local": bool(dev_access(r)),
+            "sandboxTools": bool(dev_access(r))
+            or cfg.get("ENABLE_SANDBOX_TOOLS") == "true",
             "url": cfg["SUPABASE_URL"],
             "anon": cfg["SUPABASE_ANON_KEY"],
         }
