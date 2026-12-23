@@ -13,30 +13,19 @@
 </head>
 <body id="login">
   <div class="entry">
-    <div class="brand"><img src="./mark.svg" width="36" height="36" alt="">Rescue</div>
-    <div class="login-card">
-      <svg class="route-art" viewBox="0 0 420 98" aria-hidden="true" stroke="none">
-        <rect width="420" height="98" fill="#f1f6ff"/>
-        <path fill="#e2edff" d="M0 83V49h31v18h9V33h34v50h9V55h25v14h18v14h15V41h26v34h34V58h23v20h39V48h23v18h21V22h32v61h19V56h23V37h24v28h25v33H0Z"/>
-        <path stroke="#aac5f8" d="M0 85h420"/>
-        <path stroke="#789fe9" stroke-width="1.8" stroke-dasharray="4 6" d="M-5 60c34-38 81 12 116 6 57-10 25-57-4-39-30 20 47 41 84 37m47 5c63 7 48-49 110-14s56 6 88 5"/>
-        <g fill="#769ef1"><circle cx="59" cy="56" r="4"/><circle cx="305" cy="45" r="4"/></g>
-        <path fill="#3670e9" d="M340 26a13 13 0 1 1 26 0c0 9-13 23-13 23s-13-14-13-23"/>
-        <circle fill="white" cx="353" cy="26" r="5"/>
-        <g transform="translate(165 29)">
-          <rect width="68" height="49" y="5" rx="6" fill="#2864df"/>
-          <path d="M68 18h17q4 0 7 5l10 16v15H68Z" fill="#77a6ff"/>
-          <path d="M75 24h11l8 13H75Z" fill="white"/>
-          <path d="M0 50h103v5H0z" fill="#1948a9"/>
-          <path d="m23 22 11-6 11 6v12l-11 6-11-6z" fill="white"/>
-          <path d="m23 22 11 6 11-6m-11 6v12m-6-21 11 6" stroke="#2864df" stroke-width="1.8"/>
-          <g fill="#223c6c"><circle cx="18" cy="52" r="9"/><circle cx="84" cy="52" r="9"/></g>
-          <g fill="white"><circle cx="18" cy="52" r="4"/><circle cx="84" cy="52" r="4"/></g>
-        </g>
-      </svg>
+    <aside class="story-panel" aria-labelledby="story-title">
+      <img class="story-art" src="./delivery-handoff.svg" alt="" fetchpriority="high">
+      <a class="brand" href="./" aria-label="Rescue home"><img src="./mark.svg" width="36" height="36" alt="">Rescue</a>
+      <div class="story-copy">
+        <p class="story-eyebrow">Delivery, back on track</p>
+        <h2 id="story-title">Every delivery deserves another chance.</h2>
+        <p>Clear conversations help customers and delivery teams find the next step.</p>
+      </div>
+    </aside>
+    <main class="auth-pane">
       <form class="modal" id="signin">
         <h1>Sign in to your delivery desk</h1>
-        <p class="access-note"><strong>Authorized operators only.</strong> Use the sign-in details provided for your account. Judges can use the test credentials in the submission. There is no public sign-up.</p>
+        <p class="access-note"><strong>Authorized operator access</strong>Use the account details provided by your project administrator. Judges can use the test credentials included with the submission.</p>
         <label for="email">Email address</label>
         <input id="email" type="email" placeholder="you@company.com" required autocomplete="username">
         <label for="password">Password</label>
@@ -50,18 +39,9 @@
         <button class="primary" id="submit">Sign in</button>
         <div class="divider">or</div>
         <a id="demo" href="./desk?demo">Try the demo <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></a>
-        <details>
-          <summary>Demo account details</summary>
-          <p>Try sample cases in this tab. Changes reset on refresh.</p>
-          <dl>
-            <div><dt>Email</dt><dd id="demo-email">demo@example.com</dd></div>
-            <div><dt>Password</dt><dd id="demo-password">rescue-demo</dd></div>
-          </dl>
-          <button type="button" id="fill">Fill demo details</button>
-        </details>
       </form>
-    </div>
-    <a id="pilot" href="./desk" hidden>Open local pilot <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></a>
+      <a id="pilot" href="./desk" hidden>Open local pilot <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></a>
+    </main>
   </div>
 </body>
 </html>

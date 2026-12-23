@@ -3,8 +3,6 @@
 const $ = selector => document.querySelector(selector);
 const sessionKey = 'rescue.operator';
 const email = $('#email'), password = $('#password');
-const demoEmail = $('#demo-email').textContent;
-const demoPassword = $('#demo-password').textContent;
 
 function enterDesk(session){
   sessionStorage.setItem(sessionKey, session);
@@ -41,13 +39,6 @@ function login(){
     $('#error').textContent='Your session ended or access was denied. Sign in again.';
   });
   $('#reveal').onclick=()=>showPassword(password.type==='password');
-  $('#fill').onclick=()=>{
-    email.value=demoEmail;
-    password.value=demoPassword;
-    $('details').open=false;
-    $('#error').hidden=true;
-    $('#submit').focus();
-  };
   $('#pilot').onclick=e=>{e.preventDefault();enterDesk('local');};
   if(['localhost','127.0.0.1'].includes(location.hostname)){
     settings().then(config=>{$('#pilot').hidden=!config.local;}).catch(()=>{});
@@ -56,15 +47,6 @@ function login(){
     e.preventDefault();
     const user=email.value.trim().toLowerCase();
     $('#error').hidden=true;
-    if(user===demoEmail){
-      if(password.value===demoPassword){
-        location.assign($('#demo').href);
-        return;
-      }
-      $('#error').textContent='Check the demo password or choose Try the demo.';
-      $('#error').hidden=false;
-      return;
-    }
     $('#submit').disabled=true;
     $('#submit').setAttribute('aria-busy','true');
     try{
