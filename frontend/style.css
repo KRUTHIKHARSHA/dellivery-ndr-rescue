@@ -417,6 +417,8 @@ dialog::backdrop{background:#17294055}
 .route-art{display:block;width:100%;height:auto;stroke:none}
 #signin{padding:28px 32px 24px}
 #signin h1{font-size:22px;letter-spacing:-.04em;margin-bottom:23px}
+#signin .access-note{margin:-11px 0 20px;padding:11px 12px;border:1px solid #dce7f8;border-radius:9px;background:#f6f9ff;color:#53647d;font-size:12.5px;line-height:1.55}
+#signin .access-note strong{display:block;color:#20334f;font-weight:550;margin-bottom:2px}
 #signin label{font-weight:450}
 #signin input{height:44px;padding-inline:13px}
 .password-field{position:relative}
