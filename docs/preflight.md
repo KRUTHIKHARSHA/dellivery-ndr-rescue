@@ -1,6 +1,25 @@
 # Local release check · 22 December 2026
 
-**Decision** — Local pilot verified. Public launch remains on hold. The web preview is bound to loopback. No external deployment, public repository, recurring cron or paid service was created.
+**Decision** — Production web and API are deployed on Vercel and Railway. The public demo, authenticated operator flow and synthetic customer view passed hosted tests. No GitHub repository was published and no recurring job schedule is installed.
+
+## Hosted deployment · 22 December 2026
+
+- Vercel project `dellivery-ndr-rescue` runs on the connected Hobby plan. Production frontend URL is [dellivery-ndr-rescue-tan.vercel.app](https://dellivery-ndr-rescue-tan.vercel.app/).
+- Railway project `dellivery-ndr-rescue` runs one `rescue-api` service at [rescue-api-production.up.railway.app](https://rescue-api-production.up.railway.app/). Health and database readiness returned HTTP 200.
+- The Railway service has idle sleep enabled to conserve usage credit. Cold starts are expected. The authenticated job endpoint is present, but Railway Free does not include recurring Cron jobs. Reminders, reconciliation and new-event scans need a scheduled caller to run automatically.
+- Railway CLI reported Hobby trial, 30 days remaining, $5 unused credits and no paid subscription. After deployment, measured current usage was $0.00015197, estimated usage $0.00028306 and remaining trial credit $4.999848. These are workspace usage amounts, not a promise of zero billing after trial. The user should verify plan conversion and card settings before the trial ends.
+- Production has `ENABLE_EVAL_API=false`. Production case creation from the synthetic-sandbox generator is off. Existing TMS AWBs can be opened by the authenticated operator.
+- A single verified Supabase operator account was created from the connected Railway identity. Its generated password is in the Windows-user-restricted, Git-ignored [private operator login file](<../private/operator-login.txt>). The account signed in successfully and loaded the real queue. Reset that password privately if the file is lost or the account is shared.
+- Runtime configuration was transferred through Railway's authenticated CLI. `DATABASE_URL`, customer data and the generated operator password were not uploaded in the release source.
+- Three local commits record the change. Frontend source is commit `f11a5fd`; API source is commit `2fa3acf`. The static production frontend was uploaded from `f11a5fd` and the current API deployment completed successfully.
+
+### Hosted tests
+
+The 10 deployed frontend assets matched the reviewed Git commit. Headless Edge passed production operator sign-in, authenticated queue, existing-AWB dialog, timeline, signed synthetic customer chat on mobile, sign-out and isolated demo. The public demo showed all eight sample shipments at desktop and mobile widths.
+
+The hosted API passed HTTPS health and readiness checks. Invalid operator access returned 401. An unsigned chat link returned 403. Evaluation routes stayed unavailable. Only the exact Vercel origin was permitted by CORS. The operator could access diagnostics and the queue. A real customer-view invite loaded without returning its own invite token.
+
+A Railway proxy weakened strong ETags after adding gzip. The client still fetched and decrypted the unchanged queue repeatedly. The API now accepts the weak validator for GET requests. The previous release with the strict comparison returned 200 and identical queue data. The corrected source and local regression test were deployed. The hosted authenticated check confirmed queue access, but an automated post-fix 304 result was not captured in the deployment check run.
 
 ## Verification record
 
