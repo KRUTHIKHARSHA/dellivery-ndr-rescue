@@ -1,8 +1,22 @@
-# Dellivery NDR Rescue
+<h1><img src="frontend/mark.svg" width="42" height="42" align="center" alt=""> Dellivery NDR Rescue</h1>
 
 A working sandbox pilot for the India AI Open FDE Build round. A FastAPI application serves a mobile delivery chat and an operations console. PostgreSQL stores encrypted conversations through the Supabase Data API. Only the fixed Dellivery sandbox receives shipment actions.
 
 **Status** · [Local release checks passed](docs/preflight.md). External deployment, production sign-in testing and competition submission are pending. No real WhatsApp, voice calls, payment collection or confirmed physical delivery tracking.
+
+## Product preview
+
+### Delivery desk
+
+The local demo shows the shipment queue, conversation, status and operations controls using fictional shipments.
+
+![Rescue delivery desk with shipment queue and conversation](docs/images/rescue-delivery-desk.png)
+
+### Customer sign-in
+
+The Rescue sign-in screen introduces the delivery support experience.
+
+![Rescue sign-in screen](docs/images/rescue-sign-in.png)
 
 ## Run locally
 
