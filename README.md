@@ -7,7 +7,11 @@ A working sandbox pilot for the India AI Open FDE Build round. A FastAPI applica
 
 [Open Rescue](https://rescue-api-production.up.railway.app/) · [Try the demo](https://rescue-api-production.up.railway.app/desk?demo) · [Verification results](docs/preflight.md) · [AI usage](docs/ai-usage-log.md)
 
-**Reviewer access** · Use the Railway link above for both the web app and the evaluation API. Select **Try the demo** for eight fictional cases without a login. Select **Customer view** to send a sample message. Demo changes stay in the tab. For the connected desk, sign in with a privately issued operator account. The evaluator supplies its own sandbox key and AWB through the API.
+## Reviewer access
+
+- **Connected delivery desk** · [Open Rescue](https://rescue-api-production.up.railway.app/) and sign in with the email and password shared privately by the submitter. Select a test shipment, open **Customer view**, then return to **Timeline** to review the result. This account can send replies and take over test cases.
+- **Preview without a password** · Select **Try the demo** for eight fictional cases. Changes stay in the current tab.
+- **Automated evaluation** · Use the same Railway URL with the evaluation API. The evaluator supplies a TMS sandbox key and AWB directly. No desk login is required.
 
 The pilot uses web chat. A verified re-attempt means a booking exists in the TMS. Physical delivery, real WhatsApp messages, calls and payment collection are outside this pilot.
 
