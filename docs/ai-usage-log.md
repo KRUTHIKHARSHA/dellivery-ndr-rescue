@@ -1,5 +1,9 @@
 # AI usage log
 
+## 23 December 2026 | Scheduled background caller
+
+At the owner's request, Codex added timestamped HMAC-SHA256 authentication for the protected job endpoint, stored the existing Railway cron secret in Supabase Vault, enabled `pg_cron` and `pg_net`, and installed a one-minute Supabase Cron job. The Railway API deployment became ready, and the first scheduled HTTP request returned 200. Thirteen preflight tests passed, including valid and expired signatures. No public GitHub push or competition submission occurred. The recurring request may keep Railway awake and consume trial credits; ongoing usage and uptime are not yet known.
+
 ## 21 December 2026 | Phase 0 discovery
 
 Kruthik Harsha B requested independent discovery and architecture review before implementation. OpenAI Codex read the provided instructions, pilot pack and TMS documentation, ran temporary Python and PowerShell analyses over all NDRs and sample conversations, and compared public infrastructure and model documentation.

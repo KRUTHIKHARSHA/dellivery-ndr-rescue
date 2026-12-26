@@ -1,8 +1,10 @@
+import hashlib
 import hmac
 import logging
 import os
+from functools import lru_cache
 from pathlib import Path
-from time import monotonic
+from time import monotonic, time
 from typing import Literal
 from uuid import UUID, uuid4
 
@@ -230,9 +232,22 @@ def create_app(config=None, rescue=None):
     @web.post("/api/jobs")
     def jobs(r: Request):
         secret = cfg.get("CRON_SECRET")
-        if not secret or not hmac.compare_digest(
-            r.headers.get("authorization", ""), "Bearer " + secret
-        ):
+        bearer = bool(
+            secret
+            and hmac.compare_digest(
+                r.headers.get("authorization", ""), "Bearer " + secret
+            )
+        )
+        timestamp = r.headers.get("x-rescue-timestamp", "")
+        signature = r.headers.get("x-rescue-signature", "")
+        signed = False
+        if secret and timestamp.isdecimal() and len(timestamp) <= 12 and signature:
+            fresh = abs(time() - int(timestamp)) <= 300
+            expected = hmac.new(
+                secret.encode("utf-8"), timestamp.encode("ascii"), hashlib.sha256
+            ).hexdigest()
+            signed = fresh and hmac.compare_digest(signature, expected)
+        if not secret or not (bearer or signed):
             raise Problem(403, "access_denied")
         return run_jobs(service)
 
@@ -269,6 +284,17 @@ def create_app(config=None, rescue=None):
             }
             | {
                 "latest": c["events"][-1]["at"],
+                "customer_count": sum(e["type"] == "customer" for e in c["events"]),
+                "customer_preview": next(
+                    (e["text"][:160] for e in reversed(c["events"])
+                     if e["type"] == "customer" and e.get("text")),
+                    None,
+                ),
+                "preview": next(
+                    ({"text": e["text"][:160], "type": e["type"]}
+                     for e in reversed(c["events"]) if e.get("text")),
+                    None,
+                ),
                 "resolved": next(
                     (
                         e["at"]
@@ -327,6 +353,18 @@ def create_app(config=None, rescue=None):
     def transcript(id: UUID):
         c = service.get(id, "pilot")
         return public(c) | {"blocked": store.blocked(c)}
+
+    @lru_cache(maxsize=256)
+    def tracking_snapshot(id, revision, minute):
+        from .tracking import project
+
+        c = service.get(id, "pilot")
+        return project(service.api(c["key"]).shipment(c["awb"]), c["attempted"])
+
+    @web.get("/api/chat/{id}/tracking", dependencies=[Depends(chat)])
+    def tracking(id: UUID):
+        c = service.get(id, "pilot")
+        return tracking_snapshot(id, c["rev"], int(time() // 60))
 
     @web.post("/api/chat/{id}", dependencies=[Depends(chat)])
     def respond(id: UUID, body: Message, r: Request):

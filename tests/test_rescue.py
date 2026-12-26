@@ -53,6 +53,18 @@ class RescueTests(unittest.TestCase):
             list(pool.map(self.say, ["yes"] * 5))
         self.assertEqual(len(self.api.writes), 1)
 
+    def test_change_after_booking_is_acknowledged_for_review(self):
+        self.say("tomorrow morning")
+        self.say("yes")
+        reply = self.say("No, tomorrow evening instead")
+        self.assertIn("team review", reply[0]["text"])
+        self.assertEqual(self.case()["owner"], "desk")
+        self.assertEqual(self.case()["phase"], "scheduled")
+        self.assertEqual(len(self.api.writes), 1)
+        followup = self.say("Please help change it")
+        self.assertIn("review", followup[0]["text"])
+        self.assertEqual(len(self.api.writes), 1)
+
     def test_lost_booking(self):
         self.api.lose = True
         self.say("tomorrow afternoon")

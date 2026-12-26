@@ -15,6 +15,10 @@ See the [22 December local release check](preflight.md) for the current results 
 | Static checks | Node syntax and Ruff E9, F and I checks passed. A broader Ruff pass flagged broad exception boundaries used to avoid exposing sensitive errors. |
 | Repository | Configured secret values checked against staged diff and local patch history. Pilot ZIP, JSONL, .env and browser test images excluded. This is a targeted check, not a full third-party secret audit. |
 
+## Recurring caller check | 23 December 2026
+
+The Railway API accepts timestamped HMAC-SHA256 signatures for `POST /api/jobs` and rejects signatures older than five minutes. Supabase Cron job `rescue-background-jobs` runs every minute. Its first scheduled run succeeded and the `pg_net` response returned HTTP 200. The signing secret is stored in Supabase Vault and is not copied into the queued request headers. Thirteen preflight tests passed, including valid and expired signatures. Long-term uptime, Railway credit use and repeated failure recovery remain to be observed.
+
 ## Failures and adjustments
 
 - The first replay gave 283/300 action matches and 228/300 including fields. The code split addresses at the first comma. Some off-topic requests contained a date, and Tamil payment inflection was missed. Corrected landmark segmentation and interpretation, then removed a leading sentence from eight more address lines. Replayed the same data after these changes.

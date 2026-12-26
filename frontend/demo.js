@@ -41,9 +41,32 @@ export function createDemo(){
       return cases.slice(offset,offset+100);
     }
     if(path==='desk/sample')return add('Cedar Studio',body.language,body.reason,0);
-    const c=cases.find(row=>'desk/'+row.id===path);
+    const c=cases.find(row=>'desk/'+row.id===path || 'chat/'+row.id===path);
     if(!c)throw Error('This action is unavailable in the demo.');
     if(body){
+      if(path.startsWith('chat/')){
+        const text=String(body.text||'').trim();
+        if(!text || c.phase==='opted_out')throw Error('This demo chat is closed.');
+        const stamp=new Date().toISOString();
+        c.events.push({type:'customer',text,at:stamp});
+        if(/^stop[.! ]*$/i.test(text)){
+          c.phase='opted_out';
+          c.events.push({type:'opt_out',at:stamp});
+        }else if(c.owner==='bot'){
+          const confirming=c.phase==='confirm' && /^(yes|confirm|ok|okay|हाँ|हां|ஆம்|சரி)[.! ]*$/i.test(text);
+          if(confirming){
+            c.phase='scheduled';c.resolved=stamp;
+            c.events.push({type:'agent',text:'Demo: Your re-attempt is confirmed.',at:stamp},{type:'resolution_recorded',at:stamp});
+          }else{
+            c.phase='confirm';
+            const reply={en:'Demo: Shall I request another delivery attempt? Please confirm.',hi:'क्या हम दोबारा डिलीवरी का अनुरोध करें? कृपया पुष्टि करें।',hinglish:'Kya hum dobara delivery request karein? Please confirm.',ta:'மீண்டும் டெலிவரி செய்யக் கோரலாமா? உறுதிப்படுத்தவும்.'}[c.lang];
+            c.events.push({type:'agent',text:reply,at:stamp});
+          }
+        }
+        c.latest=stamp;
+        cases.splice(cases.indexOf(c),1);cases.unshift(c);
+        return c;
+      }
       const type={take:'human_takeover',resume:'bot_resumed',send:'operator'}[body.command];
       if(!type)throw Error('This action is unavailable in the demo.');
       if(body.command!=='send')c.owner=body.command==='take'?'desk':'bot';

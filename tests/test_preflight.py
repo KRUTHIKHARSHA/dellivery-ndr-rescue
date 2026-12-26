@@ -1,5 +1,8 @@
 """Local HTTP, recovery, privacy and policy checks with synthetic data only."""
 
+import hashlib
+import hmac
+import time
 import unittest
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
@@ -110,6 +113,30 @@ class JobsTest(unittest.TestCase):
                 web.post("/api/jobs", headers=headers).json(), {"started": 1}
             )
         self.assertEqual(service.monitor.snapshot()["counts"]["jobs_failed"], 1)
+
+    def test_signed_cron_authentication_and_expiry(self):
+        service = self.restart()
+        timestamp = str(int(time.time()))
+        signature = hmac.new(
+            b"fixture", timestamp.encode("ascii"), hashlib.sha256
+        ).hexdigest()
+        with TestClient(create_app({"CRON_SECRET": "fixture"}, service)) as web:
+            headers = {
+                "X-Rescue-Timestamp": timestamp,
+                "X-Rescue-Signature": signature,
+            }
+            valid = web.post("/api/jobs", headers=headers)
+            self.assertEqual(valid.status_code, 200)
+            self.assertIn("started", valid.json())
+            expired_timestamp = str(int(time.time()) - 301)
+            expired_signature = hmac.new(
+                b"fixture", expired_timestamp.encode("ascii"), hashlib.sha256
+            ).hexdigest()
+            expired = {
+                "X-Rescue-Timestamp": expired_timestamp,
+                "X-Rescue-Signature": expired_signature,
+            }
+            self.assertEqual(web.post("/api/jobs", headers=expired).status_code, 403)
 
     def test_uncertain_becomes_verified_without_second_post(self):
         service = self.restart()

@@ -84,6 +84,71 @@ function notify(message){
 }
 // Keep only page summaries already visible in this tab. Never cache chat transcripts.
 const queuePages=new Map();
+// Read markers are local to this browser and contain counts only.
+const readKey='rescue-read-counts-v1';
+let readCounts={};
+try{readCounts=JSON.parse(localStorage.getItem(readKey)||'{}')||{};}catch{}
+addEventListener('storage',e=>{
+  if(e.key!==readKey)return;
+  try{readCounts=JSON.parse(e.newValue||'{}')||{};renderList();}catch{}
+});
+let alertsOn=false, alertBaseline=null;
+try{alertsOn=localStorage.getItem('rescue-alerts-v1')==='on';}catch{}
+function updateAlerts(){
+  const button=$('#alerts');
+  if(!button)return;
+  const supported='Notification' in window;
+  const enabled=supported&&alertsOn&&Notification.permission==='granted';
+  button.hidden=demo||!supported;
+  button.textContent=enabled?'Notifications on':'Notifications off';
+  button.setAttribute('aria-pressed',String(enabled));
+}
+function checkAlerts(all){
+  const next=new Map(all.map(c=>[c.id,customerCount(c)]));
+  if(alertBaseline && !demo && alertsOn && 'Notification' in window && Notification.permission==='granted'){
+    const count=all.filter(c=>c.owner==='desk' && next.get(c.id)>(alertBaseline.get(c.id)??0) && (document.hidden||c.id!==active)).length;
+    if(count){
+      try{new Notification('Rescue delivery desk',{body:count+' shipment '+(count===1?'has':'have')+' new customer messages.',tag:'rescue-review'});}catch{}
+    }
+  }
+  alertBaseline=next;
+}
+function customerCount(c){return c.customer_count??(c.events||[]).filter(e=>e.type==='customer').length;}
+function unreadCount(c){return Math.max(0,customerCount(c)-(readCounts[c.id]||0));}
+function queuePreview(c){
+  if(unreadCount(c)&&c.customer_preview)return c.customer_preview;
+  const last=c.preview||[...(c.events||[])].reverse().find(e=>e.text);
+  if(!last)return 'No messages yet';
+  return (last.type==='operator'?'Operations: ':last.type==='agent'?'Assistant: ':'')+last.text;
+}
+const legacySummaries=new Map();
+async function fillLegacySummaries(all){
+  const missing=all.filter(c=>c.customer_count===undefined&&!c.events);
+  let index=0;
+  async function worker(){
+    while(index<missing.length){
+      const c=missing[index++];
+      let cached=legacySummaries.get(c.id);
+      if(!cached||cached.latest!==c.latest){
+        try{
+          const detail=await api('desk/'+c.id);
+          cached={latest:c.latest,customer_count:customerCount(detail),
+            customer_preview:[...(detail.events||[])].reverse().find(e=>e.type==='customer')?.text||null,
+            preview:[...(detail.events||[])].reverse().find(e=>e.text)||null};
+          legacySummaries.set(c.id,cached);
+        }catch{continue;}
+      }
+      Object.assign(c,{customer_count:cached.customer_count,preview:cached.preview,customer_preview:cached.customer_preview});
+    }
+  }
+  await Promise.all(Array.from({length:Math.min(4,missing.length)},worker));
+}
+function markRead(c){
+  const count=customerCount(c);
+  if((readCounts[c.id]||0)>=count)return;
+  readCounts[c.id]=count;
+  try{localStorage.setItem(readKey,JSON.stringify(readCounts));}catch{}
+}
 async function api(path,body,mid){
   if(demo)return demoApi(path,body);
   const headers={};
@@ -190,7 +255,7 @@ function updateCounts(matches){
   }
 }
 function inFilter(c,which){
-  return which==='all'|| (which==='desk'?c.owner==='desk':c.phase===which);
+  return which==='all'|| (which==='unread'?unreadCount(c)>0:which==='desk'?c.owner==='desk':c.phase===which);
 }
 // Queue ranges are calendar days in India, independent of the operator's timezone.
 const indiaDay=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Kolkata',year:'numeric',month:'2-digit',day:'2-digit'});
@@ -381,7 +446,7 @@ function baseMatches(){
 function visibleRows(renderCounts=false){
   const matches=baseMatches().filter(c=>!chosenReason||c.reason===chosenReason);
   if(renderCounts)updateCounts(matches);
-  const visible=matches.filter(c=>inFilter(c,filter));
+  const visible=matches.filter(c=>inFilter(c,filter)).sort((a,b)=>new Date(b.latest)-new Date(a.latest));
   return order==='old'?visible.reverse():visible;
 }
 // Match only explicitly registered artwork. Shipment data never supplies an image URL.
@@ -390,17 +455,25 @@ const merchantLogos=new Map();
 for(const symbol of document.querySelectorAll(demo?'symbol[data-demo-brand]':'symbol[data-brand]')){
   merchantLogos.set(brandKey(symbol.dataset.demoBrand||symbol.dataset.brand),symbol.id);
 }
-const segmenter=typeof Intl.Segmenter==='function'?new Intl.Segmenter(undefined,{granularity:'grapheme'}):null;
+// Original geometric marks for merchants without approved artwork.
+const markShapes=[
+  '<path d="M5 12 12 5l7 7-7 7z"/><path d="m9 12 3-3 3 3-3 3z" fill="var(--mark-bg)"/>',
+  '<path d="M5 17 10 6l4 8 3-5 3 8z"/>',
+  '<path d="M6 6h6v6H6zm7 7h6v6h-6zM13 6h6v6h-6z"/>',
+  '<path d="M5 14c0-5 4-9 9-9-1 3-1 5 1 7 2 2 4 2 5 2-2 4-5 6-9 6-4 0-6-2-6-6z"/>',
+  '<path d="m5 9 7-4 7 4-7 4zm0 3 7 4 7-4v4l-7 4-7-4z"/>',
+  '<path d="M6 18V8l6-3 6 3v10h-4v-6h-4v6z"/>',
+  '<path d="M5 12a7 7 0 0 1 14 0v6h-4v-6a3 3 0 0 0-6 0v6H5z"/>',
+  '<path d="m5 17 4-11 3 6 3-6 4 11h-4l-1-4-2 4-2-4-1 4z"/>'
+];
 function merchantMark(brand){
   const key=brandKey(brand||'');
   const logo=merchantLogos.get(key);
   if(logo)return `<span class="merchant-mark logo" aria-hidden="true">${icon(logo)}</span>`;
   if(!key)return `<span class="merchant-mark tone-0" aria-hidden="true">${icon('store')}</span>`;
-  const letters=key.split(' ').slice(0,2).map(word=>
-    segmenter?segmenter.segment(word).containing(0).segment:Array.from(word)[0]
-  ).join('').toUpperCase();
-  const tone=Array.from(key).reduce((n,ch)=>(n*31+ch.codePointAt(0))%997,0)%6;
-  return `<span class="merchant-mark initials tone-${tone}" aria-hidden="true">${esc(letters)}</span>`;
+  const hash=Array.from(key).reduce((n,ch)=>Math.imul(n^ch.codePointAt(0),16777619)>>>0,2166136261);
+  const tone=hash%6, shape=markShapes[(hash>>>8)%markShapes.length];
+  return `<span class="merchant-mark generated-mark tone-${tone}" aria-hidden="true"><svg viewBox="0 0 24 24">${shape}</svg></span>`;
 }
 function renderList(){
   const visible=visibleRows(true), list=$('#rows');
@@ -409,10 +482,12 @@ function renderList(){
   updateSelection();
   const today=dayKey(Date.now());
   const markup=visible.map(c=>`
-    <button class="row ${c.id===active?'active':''}" data-id="${esc(c.id)}" aria-current="${c.id===active}">
+    <button class="row ${c.id===active?'active':''} ${unreadCount(c)?'has-unread':''}" data-id="${esc(c.id)}" aria-current="${c.id===active}">
       ${merchantMark(c.brand)}
       <span class="rowbody">
         <span class="rowhead"><span class="merchant">${esc(c.brand)}</span><time title="${date(c.latest)} · ${time(c.latest)} IST">${dayKey(c.latest)===today?time(c.latest):shortDay.format(asUTC(dayKey(c.latest)))}</time></span>
+        ${unreadCount(c)?`<span class="unread-badge" aria-label="${unreadCount(c)} unread customer messages">${unreadCount(c)>99?'99+':unreadCount(c)}</span>`:''}
+        <span class="row-preview" dir="auto">${esc(queuePreview(c))}</span>
         <span class="rowmeta"><span class="awb">${esc(c.awb)}</span><span>·</span>${esc(languages[c.lang]||c.lang)}</span>
         <span class="rowfoot">${badge(c)}${reasonLabel(c.reason)}</span>
       </span>
@@ -425,6 +500,31 @@ function renderList(){
   lastRows=markup;
   if(focus)Array.from(list.children).find(b=>b.dataset.id===focus)?.focus({preventScroll:true});
 }
+const pendingReplies=new Map();
+function expectsAssistantReply(c){
+  if(c.owner!=='desk')return true;
+  const last=[...(c.events||[])].reverse().find(e=>
+    ['review_requested','operator','human_takeover','bot_resumed'].includes(e.type));
+  return last?.type==='review_requested';
+}
+function pendingMarkup(id){
+  const pending=pendingReplies.get(id);
+  if(!pending)return '';
+  const {text,typing}=pending;
+  return `<div class="pending-reply" aria-live="polite">
+    <div class="message customer"><div class="byline">${icon('person')}<span>You</span>${!typing?'<span class="pending-clock" aria-label="Sending">◷</span>':''}</div>
+      <div class="bubble" dir="auto">${esc(text)}</div></div>
+    ${typing?`<div class="message agent typing-indicator" role="status" aria-label="Rescue assistant is preparing a reply">
+      <div class="byline">${icon('spark')}<span>Rescue assistant</span></div>
+      <div class="bubble typing-dots" aria-hidden="true"><i></i><i></i><i></i></div></div>`:''}</div>`;
+}
+function showPending(log,id,text,typing=true){
+  pendingReplies.set(id,{text,typing});
+  log.querySelector('.pending-reply')?.remove();
+  log.insertAdjacentHTML('beforeend',pendingMarkup(id));
+  log.scrollTop=log.scrollHeight;
+}
+const briefTyping=()=>new Promise(resolve=>setTimeout(resolve,320));
 function messages(c,asCustomer=customer){
   let previous='';
   const items=c.events.filter(e=>e.text).map(e=>{
@@ -436,7 +536,7 @@ function messages(c,asCustomer=customer){
       <span>${esc(label)}</span><time>${time(e.at)}</time></div>
       <div class="bubble" dir="auto">${esc(e.text)}</div></div>`;
   });
-  return '<div class="messages" role="log" aria-label="Conversation">'+items.join('')+'</div>';
+  return '<div class="messages" role="log" aria-label="Conversation">'+items.join('')+(asCustomer?pendingMarkup(c.id):'')+'</div>';
 }
 function titleFor(type){
   const phrase=type.replaceAll('_',' ').replace('payment-mode','payment link').replace('reattempt','re-attempt');
@@ -490,6 +590,57 @@ function history(c){
 }
 function composer(){
   return `<form class="send"><input required maxlength="1200" aria-label="Message" placeholder="${customer?'Type a message…':'Reply to customer…'}" autocomplete="off"><button aria-label="Send" class="primary">${icon('send')}</button></form>`;
+}
+let trackingState={id:null,phase:null,at:0,data:null,error:false};
+function trackingIcon(label){
+  return {"Delivery attempt failed":"alert","Delivery issue reported":"alert",
+    "Re-attempt scheduled":"calendar","Order booked":"box","Shipped":"parcel",
+    "Out for delivery":"trend","Delivered":"check","Address updated":"pin",
+    "Payment link issued":"cash","Return confirmed":"back-arrow"}[label]||'history';
+}
+function trackingContent(c){
+  const state=trackingState.id===c.id?trackingState:null;
+  const data=state?.data;
+  const next=data?.next_attempt;
+  const labels={
+    en:['Shipment tracking','Current status','Next attempt','Tracking updates are temporarily unavailable.','No recorded updates yet.'],
+    hi:['शिपमेंट ट्रैकिंग','वर्तमान स्थिति','अगला प्रयास','ट्रैकिंग अभी उपलब्ध नहीं है।','अभी कोई अपडेट दर्ज नहीं है।'],
+    hinglish:['Shipment tracking','Current status','Next attempt','Tracking abhi available nahi hai.','Abhi koi update nahi hai.'],
+    ta:['பார்சல் கண்காணிப்பு','தற்போதைய நிலை','அடுத்த முயற்சி','கண்காணிப்பு தற்போது கிடைக்கவில்லை.','பதிவான தகவல் இன்னும் இல்லை.']
+  }[c.lang]||['Shipment tracking','Current status','Next attempt','Tracking unavailable.','No recorded updates yet.'];
+  const events=data?.events||[];
+  return `<h2>${esc(labels[0])}</h2><p class="tracking-reference">${esc(c.awb)}</p>
+    ${data?.status?`<div class="tracking-status"><small>${esc(labels[1])}</small><strong>${esc(data.status)}</strong></div>`:''}
+    ${next?`<p class="tracking-next">${esc(labels[2])} · ${esc(next.date)} · ${esc(next.slot)}</p>`:''}
+    ${state?.error?`<p role="status">${esc(labels[3])}</p>`:''}
+    ${events.length?`<ol class="tracking-steps">${events.map((e,i)=>`<li class="${i===events.length-1?'current':''}"><span class="tracking-event-icon">${icon(trackingIcon(e.label))}</span><div><strong>${esc(e.label)}</strong><time>${date(e.at)} · ${time(e.at)} IST</time></div></li>`).join('')}</ol>`:state?.error?'':`<p>${esc(data?labels[4]:'Loading tracking…')}</p>`}`;
+}
+function paintTracking(c){
+  document.querySelectorAll('[data-tracking-content]').forEach(el=>el.innerHTML=trackingContent(c));
+}
+async function loadTracking(c){
+  if(trackingState.id===c.id && trackingState.phase===c.phase && Date.now()-trackingState.at<60000)return;
+  const request={id:c.id,phase:c.phase,at:Date.now(),data:trackingState.id===c.id?trackingState.data:null,error:false};
+  trackingState=request;
+  try{
+    const data=await api('chat/'+encodeURIComponent(c.id)+'/tracking');
+    if(trackingState!==request)return;
+    request.data=data;
+  }catch{if(trackingState!==request)return;request.error=true;}
+  paintTracking(c);
+}
+function customerProgress(c){
+  if(c.owner!=='desk')return '';
+  const copy={
+    en:['Delivery issue reported','Support conversation','Re-attempt scheduled','Address updated','Return confirmed','Payment pending','Waiting for operations review. Any existing booking remains in place until a change is confirmed.'],
+    hi:['डिलीवरी समस्या दर्ज','सहायता बातचीत','दोबारा डिलीवरी तय','पता अपडेट हुआ','वापसी की पुष्टि','भुगतान बाकी','टीम की समीक्षा बाकी है। बदलाव की पुष्टि तक मौजूदा बुकिंग बनी रहेगी।'],
+    hinglish:['Delivery issue report hua','Support conversation','Re-attempt scheduled','Address update hua','Return confirm hua','Payment pending','Team review ka intezar hai. Change confirm hone tak existing booking rahegi.'],
+    ta:['விநியோகச் சிக்கல் பதிவு செய்யப்பட்டது','உதவி உரையாடல்','மறு முயற்சி திட்டமிடப்பட்டது','முகவரி புதுப்பிக்கப்பட்டது','திருப்புதல் உறுதியானது','பணம் நிலுவையில் உள்ளது','குழுவின் பரிசீலனைக்காக காத்திருக்கிறது. மாற்றம் உறுதியாகும் வரை தற்போதைய முன்பதிவு தொடரும்.']
+  }[c.lang]||[];
+  const waiting=c.owner==='desk';
+  return `<section class="customer-progress" aria-label="Delivery progress">
+    ${waiting?`<p class="review-notice" role="status">${esc(copy[6])}</p>`:''}
+  </section>`;
 }
 function handler(c){
   const desk=c.owner==='desk', stopped=c.blocked||c.phase==='opted_out';
@@ -614,9 +765,21 @@ function renderCase(c){
   lastView=signature;
   const desk=c.owner==='desk', stopped=c.blocked||c.phase==='opted_out';
   if(customer){
+    const trackingOpen=!!root.querySelector('#tracking-dialog[open]');
     root.innerHTML=`<header>${merchantMark(c.brand)}<div><h2>${esc(c.brand)}</h2>
-      <p>${esc(c.awb)} · ${desk?'Operations':'Delivery support'}</p></div></header>`+
-      messages(c)+(stopped?'<p role="status">Chat closed</p>':composer());
+      <p>${esc(c.awb)} · ${desk?'Operations':'Delivery support'}</p></div>
+      <div class="customer-status" aria-label="Delivery status">${badge(c)}</div>
+      <button id="track-toggle" class="secondary" aria-haspopup="dialog">Track shipment</button></header>
+      <div class="customer-body"><aside class="customer-track" data-tracking-content>${trackingContent(c)}</aside>
+      <section class="customer-chat">${customerProgress(c)}${messages(c)}
+      ${stopped?'<p role="status">Chat closed</p>':composer()}</section></div>
+      <dialog id="tracking-dialog" aria-label="Shipment tracking"><button id="track-close" class="quiet" aria-label="Close tracking">${icon('close')}</button>
+      <div data-tracking-content>${trackingContent(c)}</div></dialog>`;
+    const dialog=$('#tracking-dialog');
+    $('#track-toggle').onclick=()=>dialog.showModal();
+    $('#track-close').onclick=()=>dialog.close();
+    if(trackingOpen)dialog.showModal();
+    loadTracking(c);
   }else{
     const url=demo?'#preview':'#chat='+encodeURIComponent(c.id)+'&token='+encodeURIComponent(c.invite);
     root.innerHTML=`<section class="conversation">
@@ -638,6 +801,29 @@ function renderCase(c){
         e.preventDefault();
         $('#preview h2').innerHTML=merchantMark(c.brand)+esc(c.brand);
         $('#preview-chat').innerHTML=messages(c,true);
+        const form=$('#preview-send'), field=form.querySelector('input');
+        field.value='';
+        form.hidden=c.phase==='opted_out';
+        form.onsubmit=async event=>{
+          event.preventDefault();
+          const text=field.value.trim();
+          if(!text)return;
+          const log=$('#preview .messages');
+          showPending(log,c.id,text,expectsAssistantReply(c));
+          field.readOnly=true;field.value='';
+          try{
+            const [updated]=await Promise.all([api('chat/'+c.id,{text}),briefTyping()]);
+            pendingReplies.delete(c.id);
+            field.value='';
+            $('#preview-chat').innerHTML=messages(updated,true);
+            const log=$('#preview .messages');
+            log.scrollTop=log.scrollHeight;
+            form.hidden=updated.phase==='opted_out';
+            await refresh();
+            if(!form.hidden)field.focus();
+          }catch(error){field.value=text;notify(error.message);}
+          finally{pendingReplies.delete(c.id);$('#preview .pending-reply')?.remove();field.readOnly=false;}
+        };
         $('#preview').showModal();
         const log=$('#preview .messages');
         log.scrollTop=log.scrollHeight;
@@ -696,13 +882,25 @@ function renderCase(c){
       const body={text:field.value.trim()};
       if(!customer)body.command='send';
       field.readOnly=true;
+      if(customer){
+        const log=root.querySelector('.messages');
+        if(log)showPending(log,c.id,body.text,expectsAssistantReply(c));
+        field.value='';
+      }
       try{
-        await api((customer?'chat/':'desk/')+c.id,body,crypto.randomUUID());
+        const request=api((customer?'chat/':'desk/')+c.id,body,crypto.randomUUID());
+        if(customer)await Promise.all([request,briefTyping()]);
+        else await request;
+        pendingReplies.delete(c.id);
         drafts.delete(c.id);
         field.value='';await refresh();
         if(c.id===active){bottom();root.querySelector('.send input')?.focus();}
-      }catch(e){notify(e.message);}
-      finally{button.removeAttribute('aria-busy');field.readOnly=false;updateSend();}
+      }catch(e){if(customer)field.value=body.text;notify(e.message);}
+      finally{
+        pendingReplies.delete(c.id);
+        root.querySelector('.pending-reply')?.remove();
+        button.removeAttribute('aria-busy');field.readOnly=false;updateSend();
+      }
     };
   }
 }
@@ -739,6 +937,9 @@ async function selectCase(id,open=false){
     const c=await api('desk/'+id);
     if(request!==requestNumber)return;
     renderCase(c);
+    if(open && tab==='messages' && !document.hidden){
+      markRead(c);renderList();
+    }
     if(open){bottom();if($('#back').offsetWidth)$('#back').focus({preventScroll:true});}
   }catch(e){
     if(request!==requestNumber)return;
@@ -761,7 +962,10 @@ async function refresh(){
   polling=true;
   const selection=requestNumber;
   try{
-    if(customer){renderCase(await api('chat/'+encodeURIComponent(active)));return;}
+    if(customer){
+      const c=await api('chat/'+encodeURIComponent(active));
+      renderCase(c);loadTracking(c);return;
+    }
     const all=[];
     for(let offset=0; ;offset+=100){
       const page=await api('desk?offset='+offset);
@@ -769,6 +973,8 @@ async function refresh(){
       if(!page.hasMore && page.length<100)break;
     }
     rows=[...new Map(all.map(c=>[c.id,c])).values()];
+    await fillLegacySummaries(rows);
+    checkAlerts(rows);
 
     metrics();
     finishInitialLoad();
@@ -804,13 +1010,27 @@ function show(){
   refresh();
   if(demo)return;
   clearInterval(pollInterval);
-  pollInterval=setInterval(()=>{if(!document.hidden)refresh();},customer?4000:8000);
+  pollInterval=setInterval(()=>{if(!document.hidden||(!customer&&alertsOn))refresh();},customer?4000:8000);
 }
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!demo)refresh();});
+window.addEventListener('focus',()=>{if(!demo&&!document.hidden)refresh();});
 async function init(){
   if(customer){show();return;}
   if(!demo&&!session){leaveDesk();return;}
   $('.brand').innerHTML=mark+'Rescue';
   $('#exit').onclick=()=>leaveDesk();
+  updateAlerts();
+  $('#alerts').onclick=async()=>{
+    if(!('Notification' in window))return;
+    if(alertsOn&&Notification.permission==='granted')alertsOn=false;
+    else{
+      try{alertsOn=(await Notification.requestPermission())==='granted';}
+      catch{alertsOn=false;}
+      if(!alertsOn)notify('Browser notifications are not enabled. Unread counts remain available.');
+    }
+    try{localStorage.setItem('rescue-alerts-v1',alertsOn?'on':'off');}catch{}
+    alertBaseline=null;updateAlerts();
+  };
   deskPlaceholder();
   $('#shell').hidden=false;
   addEventListener('pageshow',e=>{

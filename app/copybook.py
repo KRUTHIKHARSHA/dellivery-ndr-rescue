@@ -2,6 +2,18 @@
 
 LANGS = ["en", "hi", "hinglish", "ta"]
 COPY = {
+    "review_ack": [
+        "Your delivery request needs a team review. I’ve passed it to our operations team. Any existing booking remains in place until a change is confirmed.",
+        "आपके डिलीवरी अनुरोध की समीक्षा ज़रूरी है। मैंने इसे हमारी संचालन टीम को भेज दिया है। बदलाव की पुष्टि होने तक मौजूदा बुकिंग बनी रहेगी।",
+        "Aapki delivery request team review karegi. Maine operations team ko bhej diya hai. Change confirm hone tak existing booking rahegi.",
+        "உங்கள் விநியோகக் கோரிக்கையை எங்கள் குழு பரிசீலிக்கும். மாற்றம் உறுதியாகும் வரை தற்போதைய முன்பதிவு தொடரும்.",
+    ],
+    "review_pending": [
+        "I’ve added your message to the team’s review. They can help with the next step.",
+        "आपका संदेश टीम की समीक्षा में जोड़ दिया है। टीम आगे मदद कर सकती है।",
+        "Aapka message team ke review mein add kar diya hai. Team aage help karegi.",
+        "உங்கள் செய்தியை குழுவின் பரிசீலனையில் சேர்த்துள்ளேன். அடுத்த கட்டத்தில் குழு உதவும்.",
+    ],
     "CUSTOMER_NOT_REACHABLE": [
         "We missed you on our delivery attempt.",
         "डिलीवरी के समय आपसे संपर्क नहीं हो पाया।",

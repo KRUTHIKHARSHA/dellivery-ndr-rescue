@@ -176,11 +176,20 @@ class Rescue:
                 c["phase"] = "opted_out"
                 action = self.prepare(c, "opt-out", {})
             elif c["phase"] in ("executing", "uncertain") or c["owner"] == "desk":
-                pass
+                # Acknowledge follow-ups while a post-booking review is pending.
+                # Once an operator responds, leave the conversation to the desk.
+                recent = next(
+                    (e["type"] for e in reversed(c["events"][:-1])
+                     if e["type"] in ("review_requested", "operator", "human_takeover", "bot_resumed")),
+                    None,
+                )
+                if c["owner"] == "desk" and recent == "review_requested":
+                    event(c, "agent", say(c, "review_pending"))
             elif c["phase"] in FINAL:
                 if agent.words(raw) not in agent.YES:
                     c["owner"] = "desk"
                     event(c, "review_requested")
+                    event(c, "agent", say(c, "review_ack"))
             else:
                 c["due_at"] = None
                 reply = agent.collect(
