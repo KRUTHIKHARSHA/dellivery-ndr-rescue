@@ -58,7 +58,10 @@ def check(offline=False):
             desk.locator("#signin").wait_for()
             desk.locator("#pilot").wait_for()
             assert not desk.locator("#shell").count()
-            assert desk.evaluate("document.querySelector('.brand img').naturalWidth>0")
+            desk.wait_for_function(
+                """() => ['.brand img','.story-art'].every(
+                    selector => document.querySelector(selector).naturalWidth > 0)"""
+            )
             desk.mouse.wheel(0, 1500)
             assert desk.evaluate("document.documentElement.scrollHeight <= innerHeight")
             desk.screenshot(path="test-results/login.png")
@@ -105,7 +108,7 @@ def check(offline=False):
             assert (
                 desk.locator(".caseheader .logo use").get_attribute("href") == logos[0]
             )
-            assert desk.evaluate("merchantMark('Unknown Brand').includes('>UB<')")
+            assert desk.evaluate("merchantMark('Unknown Brand').includes('generated-mark')")
             desk.screenshot(path="test-results/demo.png")
             desk.click("#reason")
             desk.click('[data-order="old"]')
@@ -180,7 +183,8 @@ def check(offline=False):
             desk.click("[data-tab=messages]")
             desk.locator(".caseheader a").click()
             assert desk.locator("#preview h2 .logo").is_visible()
-            desk.locator("#preview button").click()
+            desk.locator("#preview .send input").wait_for()
+            desk.keyboard.press("Escape")
             desk.locator("#take").click()
             assert desk.locator("#thread .send button").is_disabled()
             desk.locator("#thread .send input").fill("Demo only")
@@ -195,9 +199,7 @@ def check(offline=False):
             desk.set_viewport_size({"width": 375, "height": 812})
             desk.locator("#pilot").wait_for()
             desk.screenshot(path="test-results/login-mobile.png")
-            desk.locator("summary").click()
-            desk.locator("#fill").click()
-            desk.locator("#submit").click()
+            desk.locator("#demo").click()
             desk.locator("#live.sample").wait_for()
             assert desk.locator(".row").count() == 8
             assert desk.evaluate("document.documentElement.scrollWidth <= innerWidth")
@@ -244,10 +246,14 @@ def check(offline=False):
             target = now().astimezone(IST).date() + timedelta(days=1)
             if target.weekday() == 6:
                 target += timedelta(days=1)
-            chat.locator(".send input").fill(str(target) + " morning please")
-            chat.locator(".send button").click()
-            chat.locator(".agent").nth(1).wait_for()
-            assert "confirm" in chat.locator(".agent").nth(1).inner_text().lower()
+            chat.locator("#track-toggle").click()
+            chat.locator("#tracking-dialog[open]").wait_for()
+            chat.locator("#track-close").click()
+            chat.locator("#customer .send input").fill(str(target) + " morning please")
+            chat.locator("#customer .send button").click()
+            replies = chat.locator("#customer .message.agent:not(.typing-indicator)")
+            replies.nth(1).wait_for()
+            assert "confirm" in replies.nth(1).inner_text().lower()
             chat.screenshot(path="test-results/chat.png")
             print("Mobile chat and confirmation prompt ready", flush=True)
             desk.bring_to_front()
@@ -260,10 +266,10 @@ def check(offline=False):
             desk.locator("[data-tab=messages]").click()
             assert reply.input_value() == "Unsent draft"
             chat.bring_to_front()
-            chat.locator(".send input").fill("Yes")
-            chat.locator(".send button").click()
-            chat.locator(".message.customer").nth(1).wait_for()
-            assert chat.locator(".agent").count() == 2
+            chat.locator("#customer .send input").fill("Yes")
+            chat.locator("#customer .send button").click()
+            chat.locator(".messages > .message.customer").nth(1).wait_for()
+            assert replies.count() == 2
             desk.bring_to_front()
             desk.locator("#thread .send input").fill(
                 "The desk is reviewing your request."

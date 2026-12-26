@@ -1,5 +1,11 @@
 # AI usage log
 
+## 26 December 2026 | Submission checks
+
+Codex assisted with customer tracking, unread indicators, chat feedback, README screenshots, deployment and walkthrough preparation. It tested both evaluation endpoints, checked sandbox read-back, exercised mobile chat and operator takeover, and corrected the missing sign-in illustration on Railway. [Release checks](preflight.md) record the external write failures and the limits of the offline replay.
+
+Codex added an opt-in hosted booking check and tested its success and failure paths against an in-memory TMS. Live setup stopped at tenant creation after three server errors.
+
 ## 23 December 2026 | Scheduled background caller
 
 At the owner's request, Codex added timestamped HMAC-SHA256 authentication for the protected job endpoint, stored the existing Railway cron secret in Supabase Vault, enabled `pg_cron` and `pg_net`, and installed a one-minute Supabase Cron job. The Railway API deployment became ready, and the first scheduled HTTP request returned 200. Thirteen preflight tests passed, including valid and expired signatures. No public GitHub push or competition submission occurred. The recurring request may keep Railway awake and consume trial credits; ongoing usage and uptime are not yet known.

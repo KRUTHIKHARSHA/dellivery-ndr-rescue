@@ -5,7 +5,11 @@
 
 A working sandbox pilot for the India AI Open FDE Build round. A FastAPI application serves a mobile delivery chat and an operations console. PostgreSQL stores encrypted conversations through the Supabase Data API. Only the fixed Dellivery sandbox receives shipment actions.
 
-**Status** · [Local release checks passed](docs/preflight.md). External deployment, production sign-in testing and competition submission are pending. No real WhatsApp, voice calls, payment collection or confirmed physical delivery tracking.
+[Open Rescue](https://rescue-api-production.up.railway.app/) · [Try the demo](https://rescue-api-production.up.railway.app/desk?demo) · [Verification results](docs/preflight.md) · [AI usage](docs/ai-usage-log.md)
+
+**Reviewer access** · Use the Railway link above for both the web app and the evaluation API. Select **Try the demo** for eight fictional cases without a login. Select **Customer view** to send a sample message. Demo changes stay in the tab. For the connected desk, sign in with a privately issued operator account. The evaluator supplies its own sandbox key and AWB through the API.
+
+The pilot uses web chat. A verified re-attempt means a booking exists in the TMS. Physical delivery, real WhatsApp messages, calls and payment collection are outside this pilot.
 
 ## Product preview
 
@@ -15,7 +19,7 @@ The local demo shows the shipment queue, conversation, status and operations con
 
 ![Rescue delivery desk with shipment queue and conversation](docs/images/rescue-delivery-desk.png)
 
-### Customer sign-in
+### Operator sign-in
 
 The Rescue sign-in screen introduces the delivery support experience.
 
@@ -42,7 +46,7 @@ $env:CREATE_PILOT_TENANT='1'
 
 Bootstrap fills only empty secret fields. With the explicit tenant flag and no configured pilot key it creates one sandbox tenant. Keep SECRET_KEY and ENCRYPTION_KEY stable across restarts. Losing the encryption key means losing access to existing cases. Never send these values to the browser. The runtime does not need DATABASE_URL.
 
-Open [the sign-in page](http://127.0.0.1:8000/). [Try the demo](http://127.0.0.1:8000/desk?demo) opens a separate dashboard with eight fictional shipments. **Demo account details** fills the form for the same demo. Both work without Supabase authentication. Demo replies and changes stay in page memory and reset on reload. The customer view in this mode is a read-only preview.
+Open [the sign-in page](http://127.0.0.1:8000/) or [the local demo](http://127.0.0.1:8000/desk?demo). Reloading the demo resets its sample conversations.
 
 For the connected sandbox flow below, select **Open local pilot**. The desk uses `/desk`. The old HTML links redirect to the clean paths. Select **Dates** to filter by the failed delivery attempt in India Standard Time. Pick one day or a start and end date, then apply. The interval includes both endpoints. **Filter** combines a failure reason with the activity sort order. The counts in the queue follow the search and filters, while the metric cards retain the full case totals. **Timeline** groups events by day and can show the latest event first. Press `/` to search by brand or AWB. Use the arrow keys to move between focused shipments and Enter to open one. Local development permits operator access on loopback without a password. Never expose development mode through a tunnel or public proxy.
 
@@ -53,13 +57,13 @@ For the connected sandbox flow below, select **Open local pilot**. The desk uses
 
 ## Merchant artwork and loading
 
-The shipment queue and chat header identify the merchant. The five fictional stores have original SVG marks in `frontend/desk.html`, each registered by `data-demo-brand`. For an approved connected merchant, add a reviewed inline SVG symbol there with a unique ID, a square viewBox and `data-brand` matching the brand field. Matching ignores case and repeated spaces. Names without artwork use initials. The browser never fetches a logo from a shipment-provided URL.
+The shipment queue and chat header identify the merchant. The five fictional stores have original SVG marks in `frontend/desk.html`, each registered by `data-demo-brand`. For an approved connected merchant, add a reviewed inline SVG symbol there with a unique ID, a square viewBox and `data-brand` matching the brand field. Matching ignores case and repeated spaces. Brands without artwork get a consistent geometric icon based on their name. The browser never fetches a logo from a shipment-provided URL.
 
 Skeleton cards appear only while data is missing. Background refreshes preserve the displayed conversation. The pulse respects the browser’s reduced-motion setting.
 
 ## Evaluation contract
 
-Set ENABLE_EVAL_API=true on the backend under test and restart. Production must enable this explicitly. The test suite injects the flag for isolated tests. Use synthetic credentials only.
+The hosted API base is `https://rescue-api-production.up.railway.app`. Both routes are enabled for judging. For another deployment set `ENABLE_EVAL_API=true` on the backend and restart it. Use synthetic credentials only.
 
 - `POST /api/eval/conversations` accepts `{"awb":"...","tms_api_key":"..."}`. It fetches the real open NDR and shipment, then returns `{"conversation_id":"...","messages":[{"text":"..."}]}`.
 - `POST /api/eval/conversations/{id}/messages` accepts `{"text":"..."}` and returns `{"messages":[{"text":"..."}]}` after processing and any write or immediate reconciliation. STOP returns an empty messages list.
@@ -94,6 +98,12 @@ python -m tests.live_actions reattempt payment-mode rto
 python -m tests.live_actions address opt-out
 python -m tests.browser_smoke
 ```
+
+### Check the hosted evaluation flow
+
+Run `python -m tests.hosted_booking` to exercise the deployed Railway endpoints. This creates a fresh TMS sandbox tenant and a synthetic shipment. The check asks for a valid morning slot, confirms it and reads the shipment back. It sends a second confirmation only after verifying the first booking, then checks that exactly one booking event exists. It does not require a local operator login or a pilot key.
+
+An error during tenant creation means the check stopped before it could contact the evaluator. See [release checks](docs/preflight.md) for the most recent results.
 
 ## Gemini free-tier checks
 

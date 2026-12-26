@@ -173,6 +173,12 @@ class WebTest(unittest.TestCase):
         }
         self.auth = {"Authorization": "Bearer stub"}
 
+    def test_hosted_sign_in_illustration(self):
+        self.assertIn('src="./delivery-handoff.svg"', self.web.get("/").text)
+        image = self.web.get("/delivery-handoff.svg")
+        self.assertEqual(image.status_code, 200)
+        self.assertIn("image/svg+xml", image.headers["content-type"])
+
     def operator(self, path, **overrides):
         with patch.object(
             httpx.Client,

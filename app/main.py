@@ -398,6 +398,7 @@ def create_app(config=None, rescue=None):
             "demo.js",
             "login.js",
             "mark.svg",
+            "delivery-handoff.svg",
             "inter.woff2",
             "Inter-LICENSE.txt",
         ],

@@ -1,6 +1,6 @@
 # Pilot verification | 21 December 2026
 
-See the [22 December local release check](preflight.md) for the current results and release blockers. The notes below describe the earlier build.
+See [the latest release checks](preflight.md) for current results and release blockers. The notes below describe the earlier build.
 
 ## What ran
 

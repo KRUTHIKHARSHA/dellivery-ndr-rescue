@@ -1,4 +1,20 @@
-# Local release check · 22 December 2026
+# Release checks
+
+## Submission check on 26 December 2026
+
+Use [the Railway application](https://rescue-api-production.up.railway.app/) as the single entry point. It serves the web app, operator sign-in and both evaluation paths. The Vercel frontend makes cross-origin requests and returned 404 for a direct evaluation POST.
+
+| Check | Evidence |
+| --- | --- |
+| Application | The hosted operator signed in, opened a seeded sandbox AWB, received a mobile customer reply, inspected the timeline and took over. The customer saw the desk reply and automation stayed paused. The tracking drawer opened at 390 px. |
+| Public demo | On Railway, the sign-in illustration rendered, the demo listed eight cases and its first timeline had four events. Database readiness returned 200. |
+| Evaluation | Both required POST routes accepted valid test input. A proposed morning slot reached confirmation. Two confirmed test cases recorded `sandbox_unavailable` and entered desk review. Read-back found no next attempt. Test tenant and NDR creation also returned server errors. A successful hosted booking remains unverified in this run. |
+| Follow-up | Both earlier cases exhausted three verification checks without a booking. The isolated hosted test received HTTP 500 from the TMS tenant endpoint on all three setup attempts. An offline simulation verified that the test detects an unconfirmed write and checks for exactly one booking after repeated confirmation on success. |
+| Background jobs | All 60 schedule executions in the sampled hour succeeded at the database level. The HTTP response table contained 56 successes, one rate limit and three entries without a status. A scheduled invocation alone does not prove processing succeeded. |
+| Local tests | 39 unit tests and the offline Edge smoke test passed. The development replay passed the checked fields and outcomes on 300 rows covering 130 distinct sequences with model calls disabled. |
+| Repository | The GitHub repository is public. A targeted scan of 157 historical file versions found no matches for the configured credentials, selected secret patterns or excluded private input filenames. This is a limited check. |
+
+## Historical release check on 22 December 2026
 
 **Decision** — Production web and API are deployed on Vercel and Railway. The public demo, authenticated operator flow and synthetic customer view passed hosted tests. Supabase Cron now invokes the protected job endpoint once per minute. No GitHub repository has been published.
 

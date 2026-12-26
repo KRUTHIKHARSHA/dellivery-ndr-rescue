@@ -18,8 +18,8 @@ Keep the product demo short. The evaluator may interrupt with questions. If so, 
 
 ## Submission checks to complete before the walkthrough
 
-- **The deployed evaluation API is currently disabled.** Railway has `ENABLE_EVAL_API=false`. The problem statement says the exact `/api/eval/conversations` and `/api/eval/conversations/{id}/messages` hooks should be enabled on the deployment. Before submitting, enable the flag and verify both routes against synthetic sandbox shipments using the supplied TMS key. Do not claim the hosted evaluator flow works until that check passes.
-- Publish the required public GitHub repository after checking the full Git history for secrets and private pilot data.
+- Use [Railway](https://rescue-api-production.up.railway.app/) for the app and both evaluation routes. The Vercel site serves the frontend only. On 26 December the evaluator started a chat, collected a slot and accepted confirmation. The TMS failed to verify that booking. Show the resulting handoff and check the latest [release notes](preflight.md) before claiming a successful booking.
+- The [public repository](https://github.com/KRUTHIKHARSHA/dellivery-ndr-rescue) includes the source and tests. Rehearse tracing a confirmation through `Rescue.execute` and `Rescue.finish`.
 - Keep the Vercel and Railway URLs reachable and observe scheduler failures and credit use through the required availability period.
 
 ## A clear opening
@@ -106,11 +106,20 @@ For a real week-one report, separate eligible new NDRs from historical and suppr
 
 ## Evidence you can quote accurately
 
-- The documented local release check reports 34 tests passing, a 300-row replay with all checked outcomes and fields passing, and a 104-case synthetic regression matrix across four locales.
-- Live synthetic TMS checks verified scheduling, address updates, pending prepaid links, returns, and opt-out. These are sandbox outcomes, not real deliveries.
+- The 26 December check passed 39 unit tests, the offline browser flow and 300 replay rows covering 130 distinct sequences. Hidden conversations remain unmeasured.
+
+**How would you explain the failed live booking?**
+
+“The customer confirmed a morning slot. The transport service did not verify the change. I checked the shipment again and found no next attempt, so the app reported uncertainty and handed off for review. I would check the shipment timeline with operations before authorizing another attempt. I would measure how many confirmed requests remain unverified and how long they wait.”
+
+Use a pilot case to demonstrate the desk. Evaluation conversations are isolated from the operator queue. For a verified booking example, label the earlier lost-response test with its date.
+
+**Earlier evidence**
+
+- Earlier synthetic TMS checks verified scheduling, address updates, pending prepaid links, returns and opt-out. No physical delivery was measured.
 - Four live Gemini checks returned HTTP 200 and used 275 total tokens. The estimated model charge was ₹0 under the owner-confirmed unbilled free tier. That does not include hosting, database, or messaging costs and is not a billing statement.
 - The recurring job caller is active. Its first three observed runs returned HTTP 200. Long-term uptime and credit use are not established yet.
-- The static frontend is on Vercel and the API is on Railway. Hosting access through 31 January and the final public GitHub repository are still release tasks.
+- Railway serves the web app and API together. Vercel also hosts the frontend. Confirm hosting coverage through 31 January.
 
 Always distinguish local replay, developer-authored regression tests, live synthetic sandbox checks, and real customer outcomes.
 
@@ -132,7 +141,7 @@ Postgres provides durable state and atomic uniqueness and quota functions. The b
 No. It demonstrates validated recovery actions in the sandbox. The current rescue rate is scheduled re-attempt bookings per contacted case. A measured business result needs a mature downstream delivery outcome feed and a defined comparison cohort.
 
 **What would you do next?**
-Observe scheduled job reliability and hosting use, complete the public repository and submission, run a fresh end-to-end production check, and prepare a prospective pilot scorecard. For a real rollout I would add an approved messaging provider and actual delivery outcomes only after consent, security, and operational ownership are agreed.
+I would measure the share of confirmed requests that reach a verified TMS state, the age of unresolved cases and how often a human needs to intervene. For a real rollout I would add an approved messaging provider and follow each shipment through delivery or return.
 
 ## How to practice
 
