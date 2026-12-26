@@ -1,4 +1,7 @@
-<h1><img src="frontend/mark.svg" width="42" height="42" align="center" alt=""> Dellivery NDR Rescue</h1>
+<p align="center">
+  <img src="frontend/mark.svg" width="72" height="72" alt="Rescue logo">
+</p>
+<h1 align="center">Dellivery NDR Rescue</h1>
 
 A working sandbox pilot for the India AI Open FDE Build round. A FastAPI application serves a mobile delivery chat and an operations console. PostgreSQL stores encrypted conversations through the Supabase Data API. Only the fixed Dellivery sandbox receives shipment actions.
 
