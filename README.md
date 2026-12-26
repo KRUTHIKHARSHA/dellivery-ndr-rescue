@@ -67,7 +67,7 @@ Skeleton cards appear only while data is missing. Background refreshes preserve 
 
 ## Evaluation contract
 
-The hosted API base is `https://rescue-api-production.up.railway.app`. Both routes are enabled for judging. For another deployment set `ENABLE_EVAL_API=true` on the backend and restart it. Use synthetic credentials only.
+Both `https://rescue-api-production.up.railway.app` and `https://dellivery-ndr-rescue-tan.vercel.app` accept the evaluation routes below. Vercel forwards `/api/*`, `/health` and `/ready` to the same Railway service through [frontend/vercel.json](frontend/vercel.json). For another deployment set `ENABLE_EVAL_API=true` on the backend and restart it. Use synthetic credentials only.
 
 - `POST /api/eval/conversations` accepts `{"awb":"...","tms_api_key":"..."}`. It fetches the real open NDR and shipment, then returns `{"conversation_id":"...","messages":[{"text":"..."}]}`.
 - `POST /api/eval/conversations/{id}/messages` accepts `{"text":"..."}` and returns `{"messages":[{"text":"..."}]}` after processing and any write or immediate reconciliation. STOP returns an empty messages list.
